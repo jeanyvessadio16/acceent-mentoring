@@ -31,6 +31,37 @@ const DAY_NAMES = [
   "Samedi",
 ];
 
+function formatLocalDateYmd(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function getNextDateForDayOfWeek(
+  targetDay: number,
+  slotStartTime?: string
+): string {
+  const now = new Date();
+  const currentDay = now.getDay();
+  let daysToAdd = (targetDay - currentDay + 7) % 7;
+
+  if (daysToAdd === 0 && slotStartTime) {
+    const [hStr, mStr] = slotStartTime.split(":");
+    const slotToday = new Date(now);
+    slotToday.setHours(Number(hStr) || 0, Number(mStr) || 0, 0, 0);
+    if (slotToday <= now) {
+      daysToAdd = 7;
+    }
+  } else if (daysToAdd === 0) {
+    daysToAdd = 7;
+  }
+
+  const next = new Date(now);
+  next.setDate(now.getDate() + daysToAdd);
+  return formatLocalDateYmd(next);
+}
+
 export function BookSessionButton({
   mentorId,
   mentorName,
@@ -70,14 +101,19 @@ export function BookSessionButton({
 
   function handleSelectSlot(slotId: string) {
     setSelectedSlotId(slotId);
+    setErrorMessage(null);
     const chosen = slots.find((s) => s.id === slotId);
     if (!chosen) return;
     setStartTime(chosen.startTime);
     setEndTime(chosen.endTime);
     if (chosen.specificDate) {
       setDate(chosen.specificDate.slice(0, 10));
+    } else if (chosen.isRecurring && chosen.dayOfWeek !== null) {
+      setDate(getNextDateForDayOfWeek(chosen.dayOfWeek, chosen.startTime));
     }
   }
+
+  const selectedSlot = slots.find((s) => s.id === selectedSlotId) ?? null;
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -89,6 +125,30 @@ export function BookSessionButton({
         "Merci de renseigner le titre, la date et l'horaire souhaités."
       );
       return;
+    }
+
+    if (selectedSlot) {
+      if (selectedSlot.isRecurring && selectedSlot.dayOfWeek !== null) {
+        const [y, m, d] = date.split("-").map(Number);
+        const pickedDay = new Date(y, (m || 1) - 1, d || 1).getDay();
+        if (pickedDay !== selectedSlot.dayOfWeek) {
+          const dayLabel = DAY_NAMES[selectedSlot.dayOfWeek] ?? "ce jour";
+          setErrorMessage(
+            `Ce créneau récurrent est réservé au ${dayLabel}. Veuillez choisir un ${dayLabel} ou passer en « Sélection libre ».`
+          );
+          return;
+        }
+      } else if (!selectedSlot.isRecurring && selectedSlot.specificDate) {
+        const expectedDate = selectedSlot.specificDate.slice(0, 10);
+        if (date !== expectedDate) {
+          setErrorMessage(
+            `Ce créneau ponctuel est fixé au ${new Date(
+              selectedSlot.specificDate
+            ).toLocaleDateString("fr-FR")}.`
+          );
+          return;
+        }
+      }
     }
 
     const startIso = new Date(`${date}T${startTime}:00`);
@@ -204,6 +264,13 @@ export function BookSessionButton({
                     </option>
                   ))}
                 </select>
+                {selectedSlot?.isRecurring && selectedSlot.dayOfWeek !== null && (
+                  <p className="text-[11px] text-emerald-700">
+                    Prochain {DAY_NAMES[selectedSlot.dayOfWeek]} proposé
+                    automatiquement (modifiable pour un autre{" "}
+                    {DAY_NAMES[selectedSlot.dayOfWeek]?.toLowerCase()}).
+                  </p>
+                )}
               </div>
             ) : (
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-muted-foreground flex items-center gap-2">

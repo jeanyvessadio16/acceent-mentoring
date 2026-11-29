@@ -20,6 +20,8 @@ export interface MasterclassApiItem {
   duree: number;
   lienLive?: string | null;
   lienReplay?: string | null;
+  googleEventId?: string | null;
+  googleEventHtmlLink?: string | null;
   statut: MasterclassStatusValue | string;
   maxParticipants: number | null;
   _count?: { registrations: number };

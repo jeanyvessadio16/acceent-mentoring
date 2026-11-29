@@ -300,7 +300,7 @@ export function MasterclassManagerClient({
                 type="url"
                 value={lienLive}
                 onChange={(e) => setLienLive(e.target.value)}
-                placeholder="https://meet..."
+                placeholder="https://meet... (auto Google Meet si vide)"
                 className="rounded-xl"
               />
             </div>
@@ -363,6 +363,7 @@ export function MasterclassManagerClient({
           {masterclasses.map((mc) => {
             const safeLive = sanitizeExternalUrl(mc.lienLive);
             const safeReplay = sanitizeExternalUrl(mc.lienReplay);
+            const safeCalendarUrl = sanitizeExternalUrl(mc.googleEventHtmlLink);
             const regs = registrationsMap[mc.id];
             const isExpanded = expandedId === mc.id;
 
@@ -406,6 +407,18 @@ export function MasterclassManagerClient({
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-primary/10 text-primary"
                       >
                         <span>Live</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                    {safeCalendarUrl && (
+                      <a
+                        href={safeCalendarUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                      >
+                        <Calendar className="h-3 w-3" />
+                        <span>Agenda</span>
                         <ExternalLink className="h-3 w-3" />
                       </a>
                     )}

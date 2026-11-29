@@ -8,6 +8,7 @@ import type { MentorshipSessionApiItem } from "./sessions";
 export interface GoogleCalendarStatus {
   configured: boolean;
   connected: boolean;
+  scopeMissing?: boolean;
   googleEmail: string | null;
   calendarId: string;
   connectedAt: string | null;

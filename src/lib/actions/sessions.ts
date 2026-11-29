@@ -51,9 +51,11 @@ export interface MentorshipSessionApiItem {
 function revalidateSessionPaths() {
   revalidatePath("/mentor/calendar");
   revalidatePath("/mentor/parcours");
+  revalidatePath("/expert/sessions");
   revalidatePath("/beneficiary/sessions");
   revalidatePath("/beneficiary/parcours");
   revalidatePath("/dashboard/mentor");
+  revalidatePath("/dashboard/expert");
   revalidatePath("/dashboard/beneficiaire");
 }
 

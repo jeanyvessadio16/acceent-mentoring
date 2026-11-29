@@ -61,6 +61,11 @@ export function GoogleCalendarSyncBanner({
         type: "error",
         text: "La connexion à Google Agenda a été annulée.",
       });
+    } else if (calState === "missing_scope") {
+      setNotice({
+        type: "error",
+        text: "Autorisation incomplète : veuillez cocher la case « Voir et modifier les événements dans vos agendas » sur l'écran Google pour activer la synchronisation.",
+      });
     } else if (calState === "error") {
       setNotice({
         type: "error",
@@ -168,6 +173,10 @@ export function GoogleCalendarSyncBanner({
                   <CheckCircle2 className="h-3 w-3" />
                   Connecté
                 </span>
+              ) : status.scopeMissing ? (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                  Autorisation Agenda manquante
+                </span>
               ) : (
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">
                   Non connecté
@@ -195,6 +204,18 @@ export function GoogleCalendarSyncBanner({
                     Google Meet
                   </span>
                   .
+                </>
+              ) : status.scopeMissing ? (
+                <>
+                  Le compte{" "}
+                  <strong className="text-foreground">
+                    {status.googleEmail ?? "Google"}
+                  </strong>{" "}
+                  a été relié sans cocher l&apos;accès à Google Agenda. Cliquez sur{" "}
+                  <strong className="text-foreground">
+                    Reconnecter Google Agenda
+                  </strong>{" "}
+                  et cochez la case d&apos;autorisation des événements.
                 </>
               ) : (
                 <>
@@ -251,7 +272,9 @@ export function GoogleCalendarSyncBanner({
               ) : (
                 <Link2 className="h-3.5 w-3.5 mr-1.5" />
               )}
-              Connecter Google Agenda
+              {status.scopeMissing
+                ? "Reconnecter Google Agenda"
+                : "Connecter Google Agenda"}
             </Button>
           )}
         </div>
