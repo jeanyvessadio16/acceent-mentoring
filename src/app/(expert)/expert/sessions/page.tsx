@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Calendar, Clock, User, Video } from "lucide-react";
+import { getGoogleCalendarStatusAction } from "@/lib/actions/google-calendar";
 import { getExpertWorkspaceDataAction } from "@/lib/actions/workspace";
+import { GoogleCalendarSyncBanner } from "@/features/sessions/GoogleCalendarSyncBanner";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { ROUTES } from "@/lib/constants";
 
@@ -13,7 +15,10 @@ export const metadata: Metadata = {
 };
 
 export default async function ExpertSessionsPage() {
-  const data = await getExpertWorkspaceDataAction();
+  const [data, calendarStatus] = await Promise.all([
+    getExpertWorkspaceDataAction(),
+    getGoogleCalendarStatusAction(),
+  ]);
 
   if (!data) {
     redirect(ROUTES.AUTH.LOGIN);
@@ -30,6 +35,11 @@ export default async function ExpertSessionsPage() {
           {data.sessions.length} session(s) enregistrée(s) ({data.upcomingSessionsCount} à venir, {data.completedSessionsCount} terminée(s)).
         </p>
       </div>
+
+      <GoogleCalendarSyncBanner
+        initialStatus={calendarStatus}
+        returnTo="/expert/sessions"
+      />
 
       {data.sessions.length === 0 ? (
         <div className="bg-white rounded-3xl border border-border p-12 text-center space-y-3 shadow-xs">

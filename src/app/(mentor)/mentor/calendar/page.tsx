@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Users } from "lucide-react";
 
+import { getGoogleCalendarStatusAction } from "@/lib/actions/google-calendar";
 import {
   getMySlotsAction,
   listSessionsAction,
 } from "@/lib/actions/sessions";
+import { GoogleCalendarSyncBanner } from "@/features/sessions/GoogleCalendarSyncBanner";
 import { MentorCalendarClient } from "@/features/sessions/MentorCalendarClient";
 import { ROUTES } from "@/lib/constants";
 
@@ -18,9 +20,10 @@ export const metadata: Metadata = {
 };
 
 export default async function MentorCalendarPage() {
-  const [slotsRes, sessionsRes] = await Promise.all([
+  const [slotsRes, sessionsRes, calendarStatus] = await Promise.all([
     getMySlotsAction(),
     listSessionsAction(),
+    getGoogleCalendarStatusAction(),
   ]);
 
   return (
@@ -51,6 +54,11 @@ export default async function MentorCalendarPage() {
           <span>Voir mes mentorés</span>
         </Link>
       </div>
+
+      <GoogleCalendarSyncBanner
+        initialStatus={calendarStatus}
+        returnTo="/mentor/calendar"
+      />
 
       <MentorCalendarClient
         initialSlots={slotsRes.data}

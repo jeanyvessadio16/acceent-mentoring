@@ -1,0 +1,273 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import {
+  CalendarCheck2,
+  CheckCircle2,
+  Link2,
+  Loader2,
+  RefreshCw,
+  Unplug,
+  Video,
+} from "lucide-react";
+
+import {
+  disconnectGoogleCalendarAction,
+  getGoogleCalendarAuthUrlAction,
+  syncUpcomingGoogleCalendarAction,
+  type GoogleCalendarStatus,
+} from "@/lib/actions/google-calendar";
+import { Button } from "@/components/ui/button";
+
+interface GoogleCalendarSyncBannerProps {
+  initialStatus: GoogleCalendarStatus;
+  returnTo: string;
+}
+
+export function GoogleCalendarSyncBanner({
+  initialStatus,
+  returnTo,
+}: GoogleCalendarSyncBannerProps) {
+  const router = useRouter();
+  const [status, setStatus] = useState<GoogleCalendarStatus>(initialStatus);
+  const [notice, setNotice] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    setStatus(initialStatus);
+  }, [initialStatus]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const calState = params.get("calendar");
+    if (!calState) return;
+
+    const synced = Number(params.get("synced") || "0");
+    if (calState === "connected") {
+      setNotice({
+        type: "success",
+        text:
+          synced > 0
+            ? `Google Agenda connecté avec succès ! ${synced} session(s) à venir ont été ajoutées automatiquement avec lien Google Meet.`
+            : "Google Agenda connecté avec succès ! Vos prochaines sessions généreront automatiquement une invitation et un lien Google Meet.",
+      });
+    } else if (calState === "cancelled") {
+      setNotice({
+        type: "error",
+        text: "La connexion à Google Agenda a été annulée.",
+      });
+    } else if (calState === "error") {
+      setNotice({
+        type: "error",
+        text: "Impossible de finaliser la connexion Google Agenda. Veuillez réessayer.",
+      });
+    }
+
+    params.delete("calendar");
+    params.delete("synced");
+    const qs = params.toString();
+    const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+    window.history.replaceState(null, "", cleanUrl);
+  }, []);
+
+  function handleConnect() {
+    setNotice(null);
+    startTransition(async () => {
+      const res = await getGoogleCalendarAuthUrlAction(returnTo);
+      if (!res.ok || !res.authUrl) {
+        setNotice({
+          type: "error",
+          text:
+            res.error ??
+            "Impossible de démarrer l'autorisation Google Agenda.",
+        });
+        return;
+      }
+      window.location.assign(res.authUrl);
+    });
+  }
+
+  function handleSyncUpcoming() {
+    setNotice(null);
+    startTransition(async () => {
+      const res = await syncUpcomingGoogleCalendarAction();
+      if (!res.ok) {
+        setNotice({
+          type: "error",
+          text: res.error ?? "Échec de la synchronisation Google Agenda.",
+        });
+        return;
+      }
+
+      const count = res.syncedCount ?? 0;
+      setNotice({
+        type: "success",
+        text:
+          count > 0
+            ? `${count} session(s) synchronisée(s) vers Google Agenda avec lien Google Meet.`
+            : "Toutes vos sessions à venir sont déjà synchronisées avec Google Agenda.",
+      });
+      router.refresh();
+    });
+  }
+
+  function handleDisconnect() {
+    setNotice(null);
+    startTransition(async () => {
+      const res = await disconnectGoogleCalendarAction();
+      if (!res.ok) {
+        setNotice({
+          type: "error",
+          text: res.error ?? "Impossible de déconnecter Google Agenda.",
+        });
+        return;
+      }
+      setStatus((prev) => ({
+        ...prev,
+        connected: false,
+        googleEmail: null,
+      }));
+      setNotice({
+        type: "success",
+        text: "Votre compte Google Agenda a été déconnecté.",
+      });
+      router.refresh();
+    });
+  }
+
+  if (!status.configured) {
+    return null;
+  }
+
+  return (
+    <section className="bg-white rounded-3xl border border-border p-5 sm:p-6 shadow-xs space-y-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <div
+            className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+              status.connected
+                ? "bg-emerald-50 text-emerald-600 border border-emerald-200"
+                : "bg-primary/10 text-primary"
+            }`}
+          >
+            <CalendarCheck2 className="h-5 w-5" />
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-bold text-foreground">
+                Synchronisation Google Agenda &amp; Google Meet
+              </h2>
+              {status.connected ? (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Connecté
+                </span>
+              ) : (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">
+                  Non connecté
+                </span>
+              )}
+            </div>
+
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {status.connected ? (
+                <>
+                  Synchronisation active
+                  {status.googleEmail ? (
+                    <>
+                      {" "}
+                      sur{" "}
+                      <strong className="text-foreground">
+                        {status.googleEmail}
+                      </strong>
+                    </>
+                  ) : null}
+                  . Les réservations, reports et annulations mettent à jour votre
+                  agenda et génèrent automatiquement un lien{" "}
+                  <span className="inline-flex items-center gap-1 font-medium text-foreground">
+                    <Video className="h-3 w-3 text-primary" />
+                    Google Meet
+                  </span>
+                  .
+                </>
+              ) : (
+                <>
+                  Connectez votre compte Google pour ajouter automatiquement vos
+                  séances à votre agenda, envoyer les invitations aux
+                  participants et générer un lien Google Meet à chaque
+                  réservation.
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {status.connected ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isPending}
+                onClick={handleSyncUpcoming}
+                className="rounded-full text-xs"
+              >
+                {isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+                )}
+                Synchroniser mes sessions
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={isPending}
+                onClick={handleDisconnect}
+                className="rounded-full text-xs text-muted-foreground hover:text-red-600 hover:bg-red-50"
+              >
+                <Unplug className="h-3.5 w-3.5 mr-1.5" />
+                Déconnecter
+              </Button>
+            </>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              disabled={isPending}
+              onClick={handleConnect}
+              className="rounded-full text-xs px-4"
+            >
+              {isPending ? (
+                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+              ) : (
+                <Link2 className="h-3.5 w-3.5 mr-1.5" />
+              )}
+              Connecter Google Agenda
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {notice && (
+        <div
+          className={`p-3 rounded-2xl border text-xs font-medium ${
+            notice.type === "success"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+              : "bg-red-50 border-red-200 text-red-700"
+          }`}
+        >
+          {notice.text}
+        </div>
+      )}
+    </section>
+  );
+}

@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Search } from "lucide-react";
 
+import { getGoogleCalendarStatusAction } from "@/lib/actions/google-calendar";
 import { listMentorshipProgramsAction } from "@/lib/actions/mentoring";
 import { listSessionsAction } from "@/lib/actions/sessions";
 import { BeneficiarySessionsClient } from "@/features/sessions/BeneficiarySessionsClient";
 import { BookSessionButton } from "@/features/sessions/BookSessionButton";
+import { GoogleCalendarSyncBanner } from "@/features/sessions/GoogleCalendarSyncBanner";
 import { ROUTES } from "@/lib/constants";
 
 export const instant = false;
@@ -17,9 +19,10 @@ export const metadata: Metadata = {
 };
 
 export default async function BeneficiarySessionsPage() {
-  const [sessionsRes, activeProgramsRes] = await Promise.all([
+  const [sessionsRes, activeProgramsRes, calendarStatus] = await Promise.all([
     listSessionsAction(),
     listMentorshipProgramsAction("mentee", "ACTIVE"),
+    getGoogleCalendarStatusAction(),
   ]);
   const primaryActiveProgram = activeProgramsRes.data[0] ?? null;
   const primaryMentorName = primaryActiveProgram?.mentor
@@ -62,6 +65,11 @@ export default async function BeneficiarySessionsPage() {
           </Link>
         )}
       </div>
+
+      <GoogleCalendarSyncBanner
+        initialStatus={calendarStatus}
+        returnTo="/beneficiary/sessions"
+      />
 
       <BeneficiarySessionsClient initialSessions={sessionsRes.data} />
     </div>

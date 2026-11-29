@@ -31,6 +31,8 @@ export interface MentorshipSessionApiItem {
   dateDebut: string;
   dateFin: string;
   meetingUrl: string | null;
+  googleEventId?: string | null;
+  googleEventHtmlLink?: string | null;
   notes: string | null;
   feedbackMentee?: string | null;
   feedbackMentor?: string | null;

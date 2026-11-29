@@ -15,6 +15,7 @@ import {
   XCircle,
 } from "lucide-react";
 
+import { syncSingleSessionCalendarAction } from "@/lib/actions/google-calendar";
 import {
   cancelSessionAction,
   completeSessionAction,
@@ -210,6 +211,30 @@ export function MentorCalendarClient({
         )
       );
       setFeedback({ type: "success", text: "Session marquée comme terminée." });
+      router.refresh();
+    });
+  }
+
+  function handleSyncSessionCalendar(sessionId: string) {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await syncSingleSessionCalendarAction(sessionId);
+      if (!res.ok || !res.data) {
+        setFeedback({
+          type: "error",
+          text:
+            res.error ??
+            "Connectez d'abord votre compte Google Agenda ci-dessus.",
+        });
+        return;
+      }
+      setSessions((prev) =>
+        prev.map((item) => (item.id === sessionId ? { ...item, ...res.data } : item))
+      );
+      setFeedback({
+        type: "success",
+        text: "Session synchronisée avec Google Agenda et lien Google Meet généré.",
+      });
       router.refresh();
     });
   }
@@ -611,6 +636,31 @@ export function MentorCalendarClient({
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       )}
+
+                      {sanitizeExternalUrl(session.googleEventHtmlLink) ? (
+                        <a
+                          href={sanitizeExternalUrl(session.googleEventHtmlLink)!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100/70"
+                        >
+                          <Calendar className="h-3.5 w-3.5" />
+                          <span>Google Agenda</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      ) : isActionable ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          disabled={isPending}
+                          onClick={() => handleSyncSessionCalendar(session.id)}
+                          className="rounded-full"
+                        >
+                          <Calendar className="h-3 w-3 mr-1" />
+                          Sync Google Meet
+                        </Button>
+                      ) : null}
 
                       {isActionable && (
                         <>

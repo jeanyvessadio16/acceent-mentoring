@@ -273,6 +273,10 @@ export function BookSessionButton({
                   placeholder="https://meet.google.com/..."
                   className="rounded-xl"
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  Laissez vide pour générer automatiquement un lien Google Meet si
+                  Google Agenda est connecté.
+                </p>
               </div>
 
               <div className="space-y-1.5">
