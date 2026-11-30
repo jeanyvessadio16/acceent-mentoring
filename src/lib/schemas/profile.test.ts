@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { profileUpdateSchema } from "./profile";
+import {
+  DEFAULT_PUBLIC_PROFILE_FIELDS,
+  profilePrivacySchema,
+  profileUpdateSchema,
+} from "./profile";
 import { calculateProfileCompletion } from "../utils/profile-completion";
 
 describe("profileUpdateSchema", () => {
@@ -81,5 +85,36 @@ describe("calculateProfileCompletion", () => {
 
     expect(score).toBe(100);
     expect(missing.length).toBe(0);
+  });
+});
+
+describe("profilePrivacySchema", () => {
+  it("accepte les champs publics par défaut et une liste vide explicite", () => {
+    expect(
+      profilePrivacySchema.safeParse({
+        isPublic: true,
+        publicFields: [...DEFAULT_PUBLIC_PROFILE_FIELDS],
+      }).success
+    ).toBe(true);
+
+    expect(
+      profilePrivacySchema.safeParse({
+        publicFields: [],
+      }).success
+    ).toBe(true);
+  });
+
+  it("rejette un payload vide ou contenant des champs sensibles non autorisés", () => {
+    expect(profilePrivacySchema.safeParse({}).success).toBe(false);
+    expect(
+      profilePrivacySchema.safeParse({
+        publicFields: ["EMAIL"],
+      }).success
+    ).toBe(false);
+    expect(
+      profilePrivacySchema.safeParse({
+        publicFields: ["SITUATION_HANDICAP"],
+      }).success
+    ).toBe(false);
   });
 });

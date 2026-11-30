@@ -9,16 +9,17 @@ const PROTECTED_PREFIXES = [
   "/expert",
   "/partenaire",
   "/diagnostic",
-  "/profile",
 ];
 
 export async function proxy(request: NextRequest) {
   const { response, isAuthenticated } = await updateApiSession(request);
   const { pathname } = request.nextUrl;
 
-  const isProtected = PROTECTED_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-  );
+  const isProtected =
+    pathname === "/profile" ||
+    PROTECTED_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+    );
 
   if (isProtected && !isAuthenticated) {
     const loginUrl = new URL("/login", request.url);

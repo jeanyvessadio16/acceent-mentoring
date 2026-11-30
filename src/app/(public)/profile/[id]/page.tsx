@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import {
   Award,
   Briefcase,
+  Clock,
   ExternalLink,
   Globe,
+  GraduationCap,
   Lightbulb,
   Lock,
   MapPin,
@@ -43,29 +44,24 @@ export default async function PublicMemberProfilePage({
   const { id } = await params;
   const result = await getPublicUserProfileAction(id);
 
-  if (result.status === "unauthorized") {
-    redirect(`${ROUTES.AUTH.LOGIN}?redirect=/profile/${encodeURIComponent(id)}`);
-  }
-
   if (result.status === "private") {
     return (
       <div className="min-h-[65vh] flex items-center justify-center px-4 py-16">
-        <div className="max-w-md w-full bg-white rounded-3xl border border-border p-8 text-center space-y-4 shadow-xs">
-          <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center mx-auto">
+        <div className="max-w-md w-full bg-white rounded-3xl border border-border p-8 text-center space-y-4 shadow-2xs">
+          <div className="w-14 h-14 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mx-auto">
             <Lock className="h-6 w-6" />
           </div>
           <h1 className="text-xl font-bold text-foreground">
             Ce profil est privé
           </h1>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Ce membre a choisi de restreindre la visibilité publique de son
-            profil conformément à ses paramètres de confidentialité.
+            Ce membre a choisi de ne pas afficher publiquement son profil.
           </p>
           <Link
             href={ROUTES.MENTORS_CATALOG}
             className="inline-flex items-center justify-center px-5 py-2.5 rounded-full text-xs font-semibold bg-primary text-white hover:bg-primary/90 transition-colors"
           >
-            Explorer le catalogue des mentors
+            Découvrir les mentors
           </Link>
         </div>
       </div>
@@ -75,15 +71,15 @@ export default async function PublicMemberProfilePage({
   if (result.status !== "ok" || !result.data) {
     return (
       <div className="min-h-[65vh] flex items-center justify-center px-4 py-16">
-        <div className="max-w-md w-full bg-white rounded-3xl border border-border p-8 text-center space-y-4 shadow-xs">
-          <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center mx-auto">
+        <div className="max-w-md w-full bg-white rounded-3xl border border-border p-8 text-center space-y-4 shadow-2xs">
+          <div className="w-14 h-14 rounded-2xl bg-muted text-muted-foreground flex items-center justify-center mx-auto">
             <UserX className="h-6 w-6" />
           </div>
           <h1 className="text-xl font-bold text-foreground">
             Profil introuvable
           </h1>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Le profil demandé n&apos;existe pas ou n&apos;est plus actif sur la
+            Ce profil n&apos;existe pas ou n&apos;est plus actif sur la
             plateforme.
           </p>
           <Link
@@ -100,13 +96,55 @@ export default async function PublicMemberProfilePage({
   const user = result.data;
   const userProfile = user.profile;
   const mentorProfile = user.mentorProfile;
-  const safePhotoUrl = sanitizeExternalUrl(userProfile?.photoUrl);
+
+  const rawPhoto =
+    userProfile?.photoUrl ?? user.photoUrl ?? mentorProfile?.photoUrl ?? null;
+  const safePhotoUrl = sanitizeExternalUrl(rawPhoto);
   const safeLinkedinUrl = sanitizeExternalUrl(mentorProfile?.linkedinUrl);
   const initials = `${user.prenom?.[0] || ""}${user.nom?.[0] || "M"}`.toUpperCase();
 
+  const ville = userProfile?.ville ?? user.ville ?? null;
+  const localisation = userProfile?.localisation ?? user.localisation ?? null;
+  const niveauEtude = userProfile?.niveauEtude ?? user.niveauEtude ?? null;
+  const secteurActivite =
+    userProfile?.secteurActivite ?? user.secteurActivite ?? null;
+  const anneesExperience =
+    mentorProfile?.anneesExperience ??
+    userProfile?.anneesExperience ??
+    user.anneesExperience ??
+    null;
+  const disponibilite =
+    mentorProfile?.disponibilites ??
+    userProfile?.disponibilite ??
+    user.disponibilite ??
+    null;
+
+  const languages = Array.from(
+    new Set([
+      ...(userProfile?.langues ?? user.langues ?? []),
+      ...(mentorProfile?.langues ?? []),
+    ])
+  );
+
+  const skills = Array.from(
+    new Set([
+      ...(mentorProfile?.expertises ?? []),
+      ...(userProfile?.competences ?? user.competences ?? []),
+    ])
+  );
+
+  const goalsAndInterests = Array.from(
+    new Set([
+      ...(userProfile?.objectifs ?? user.objectifs ?? []),
+      ...(userProfile?.centresInteret ?? user.centresInteret ?? []),
+    ])
+  );
+
+  const locationParts = [localisation, ville, user.pays].filter(Boolean);
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 space-y-6">
-      <section className="bg-white rounded-3xl border border-border p-6 sm:p-8 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+      <section className="bg-white rounded-3xl border border-border p-6 sm:p-8 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
           {safePhotoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -131,7 +169,7 @@ export default async function PublicMemberProfilePage({
               </span>
             </div>
 
-            {(mentorProfile?.fonction || userProfile?.secteurActivite) && (
+            {(mentorProfile?.fonction || secteurActivite) && (
               <p className="text-sm text-muted-foreground flex items-center gap-1.5">
                 <Briefcase className="h-4 w-4 text-primary shrink-0" />
                 <span>
@@ -141,22 +179,37 @@ export default async function PublicMemberProfilePage({
                           ? ` · ${mentorProfile.organisation}`
                           : ""
                       }`
-                    : userProfile?.secteurActivite}
+                    : secteurActivite}
+                  {typeof anneesExperience === "number" && anneesExperience > 0
+                    ? ` · ${anneesExperience} an${anneesExperience > 1 ? "s" : ""} d'expérience`
+                    : ""}
                 </span>
               </p>
             )}
 
             <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-              {(userProfile?.ville || user.pays) && (
+              {locationParts.length > 0 && (
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="h-3.5 w-3.5" />
-                  {[userProfile?.ville, user.pays].filter(Boolean).join(", ")}
+                  {locationParts.join(", ")}
                 </span>
               )}
-              {userProfile?.langues && userProfile.langues.length > 0 && (
+              {niveauEtude && (
+                <span className="inline-flex items-center gap-1">
+                  <GraduationCap className="h-3.5 w-3.5" />
+                  {niveauEtude}
+                </span>
+              )}
+              {languages.length > 0 && (
                 <span className="inline-flex items-center gap-1">
                   <Globe className="h-3.5 w-3.5" />
-                  {userProfile.langues.join(", ")}
+                  {languages.join(", ")}
+                </span>
+              )}
+              {disponibilite && (
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3.5 w-3.5" />
+                  {disponibilite}
                 </span>
               )}
             </div>
@@ -169,7 +222,7 @@ export default async function PublicMemberProfilePage({
               href={safeLinkedinUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border border-border text-foreground hover:bg-slate-50 transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold border border-border text-foreground hover:bg-muted transition-colors"
             >
               <span>LinkedIn</span>
               <ExternalLink className="h-3.5 w-3.5" />
@@ -188,7 +241,7 @@ export default async function PublicMemberProfilePage({
       </section>
 
       {mentorProfile?.biographie && (
-        <section className="bg-white rounded-3xl border border-border p-6 shadow-xs space-y-2">
+        <section className="bg-white rounded-3xl border border-border p-6 shadow-2xs space-y-2">
           <h2 className="text-sm font-bold text-foreground">Présentation</h2>
           <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">
             {mentorProfile.biographie}
@@ -196,55 +249,35 @@ export default async function PublicMemberProfilePage({
         </section>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <section className="bg-white rounded-3xl border border-border p-6 shadow-xs space-y-3">
-          <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-            <Lightbulb className="h-4 w-4 text-secondary" />
-            <span>Compétences &amp; Expertises</span>
-          </h2>
-          {(() => {
-            const tags = [
-              ...(mentorProfile?.expertises ?? []),
-              ...(userProfile?.competences ?? []),
-            ];
-            const uniqueTags = Array.from(new Set(tags));
-            return uniqueTags.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                Aucune compétence publique renseignée pour le moment.
-              </p>
-            ) : (
+      {(skills.length > 0 || goalsAndInterests.length > 0) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {skills.length > 0 && (
+            <section className="bg-white rounded-3xl border border-border p-6 shadow-2xs space-y-3">
+              <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <Lightbulb className="h-4 w-4 text-secondary" />
+                <span>Compétences</span>
+              </h2>
               <div className="flex flex-wrap gap-1.5">
-                {uniqueTags.map((skill) => (
+                {skills.map((skill) => (
                   <span
                     key={skill}
-                    className="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-800"
+                    className="px-2.5 py-1 rounded-full text-xs font-medium bg-muted text-foreground"
                   >
                     {skill}
                   </span>
                 ))}
               </div>
-            );
-          })()}
-        </section>
+            </section>
+          )}
 
-        <section className="bg-white rounded-3xl border border-border p-6 shadow-xs space-y-3">
-          <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-            <Target className="h-4 w-4 text-primary" />
-            <span>Objectifs &amp; Centres d&apos;intérêt</span>
-          </h2>
-          {(() => {
-            const items = [
-              ...(userProfile?.objectifs ?? []),
-              ...(userProfile?.centresInteret ?? []),
-            ];
-            const uniqueItems = Array.from(new Set(items));
-            return uniqueItems.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                Aucun objectif ou centre d&apos;intérêt partagé publiquement.
-              </p>
-            ) : (
+          {goalsAndInterests.length > 0 && (
+            <section className="bg-white rounded-3xl border border-border p-6 shadow-2xs space-y-3">
+              <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <Target className="h-4 w-4 text-primary" />
+                <span>Objectifs &amp; centres d&apos;intérêt</span>
+              </h2>
               <div className="flex flex-wrap gap-1.5">
-                {uniqueItems.map((item) => (
+                {goalsAndInterests.map((item) => (
                   <span
                     key={item}
                     className="px-2.5 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary"
@@ -253,10 +286,10 @@ export default async function PublicMemberProfilePage({
                   </span>
                 ))}
               </div>
-            );
-          })()}
-        </section>
-      </div>
+            </section>
+          )}
+        </div>
+      )}
     </div>
   );
 }

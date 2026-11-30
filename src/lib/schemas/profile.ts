@@ -2,6 +2,127 @@ import { z } from "zod";
 import { REGEX_PATTERNS } from "./auth";
 import { isSafeHttpUrl } from "@/lib/utils/url-safety";
 
+export const PUBLIC_PROFILE_FIELD_VALUES = [
+  "NOM_COMPLET",
+  "PHOTO",
+  "PAYS",
+  "VILLE",
+  "LOCALISATION",
+  "NIVEAU_ETUDE",
+  "SECTEUR_ACTIVITE",
+  "ANNEES_EXPERIENCE",
+  "COMPETENCES",
+  "CENTRES_INTERET",
+  "OBJECTIFS",
+  "LANGUES",
+  "DISPONIBILITE",
+] as const;
+
+export type PublicProfileField = (typeof PUBLIC_PROFILE_FIELD_VALUES)[number];
+
+export const DEFAULT_PUBLIC_PROFILE_FIELDS: readonly PublicProfileField[] = [
+  "PHOTO",
+  "PAYS",
+  "VILLE",
+  "NIVEAU_ETUDE",
+  "SECTEUR_ACTIVITE",
+  "ANNEES_EXPERIENCE",
+  "COMPETENCES",
+  "CENTRES_INTERET",
+  "OBJECTIFS",
+  "LANGUES",
+  "DISPONIBILITE",
+];
+
+export interface PublicProfileFieldCatalogItem {
+  field: PublicProfileField;
+  label: string;
+  description: string;
+  defaultPublic: boolean;
+}
+
+export const PUBLIC_PROFILE_FIELDS_CATALOG: readonly PublicProfileFieldCatalogItem[] =
+  [
+    {
+      field: "NOM_COMPLET",
+      label: "Nom de famille complet",
+      description: "Afficher votre nom complet au lieu de son initiale.",
+      defaultPublic: false,
+    },
+    {
+      field: "PHOTO",
+      label: "Photo de profil",
+      description: "Afficher votre photo sur votre fiche publique.",
+      defaultPublic: true,
+    },
+    {
+      field: "PAYS",
+      label: "Pays",
+      description: "Afficher votre pays de résidence.",
+      defaultPublic: true,
+    },
+    {
+      field: "VILLE",
+      label: "Ville",
+      description: "Afficher votre ville.",
+      defaultPublic: true,
+    },
+    {
+      field: "LOCALISATION",
+      label: "Quartier / localisation précise",
+      description: "Afficher votre quartier ou précision géographique.",
+      defaultPublic: false,
+    },
+    {
+      field: "NIVEAU_ETUDE",
+      label: "Formation",
+      description: "Afficher votre diplôme ou niveau d'études.",
+      defaultPublic: true,
+    },
+    {
+      field: "SECTEUR_ACTIVITE",
+      label: "Secteur d'activité",
+      description: "Afficher votre domaine professionnel.",
+      defaultPublic: true,
+    },
+    {
+      field: "ANNEES_EXPERIENCE",
+      label: "Années d'expérience",
+      description: "Afficher votre expérience professionnelle.",
+      defaultPublic: true,
+    },
+    {
+      field: "COMPETENCES",
+      label: "Compétences",
+      description: "Afficher vos compétences clés.",
+      defaultPublic: true,
+    },
+    {
+      field: "CENTRES_INTERET",
+      label: "Centres d'intérêt",
+      description: "Afficher vos centres d'intérêt.",
+      defaultPublic: true,
+    },
+    {
+      field: "OBJECTIFS",
+      label: "Objectifs",
+      description: "Afficher vos objectifs professionnels.",
+      defaultPublic: true,
+    },
+    {
+      field: "LANGUES",
+      label: "Langues parlées",
+      description: "Afficher les langues que vous parlez.",
+      defaultPublic: true,
+    },
+    {
+      field: "DISPONIBILITE",
+      label: "Disponibilité",
+      description: "Afficher vos créneaux ou rythme de disponibilité.",
+      defaultPublic: true,
+    },
+  ];
+
 export const profileUpdateSchema = z.object({
   // Identité & Coordonnées
   firstName: z
@@ -57,6 +178,10 @@ export const profileUpdateSchema = z.object({
   langues: z.array(z.string().min(1).max(50)).default([]),
   disponibilite: z.string().max(150).optional().default(""),
   isPublic: z.boolean().default(true),
+  publicFields: z
+    .array(z.enum(PUBLIC_PROFILE_FIELD_VALUES))
+    .max(20)
+    .optional(),
 
   // Champs spécifiques aux Mentors / Experts (optionnels)
   fonction: z.string().max(100).optional().default(""),
@@ -78,3 +203,20 @@ export const profileUpdateSchema = z.object({
 });
 
 export type ProfileUpdateFormData = z.infer<typeof profileUpdateSchema>;
+
+export const profilePrivacySchema = z
+  .object({
+    isPublic: z.boolean().optional(),
+    publicFields: z
+      .array(z.enum(PUBLIC_PROFILE_FIELD_VALUES))
+      .max(20)
+      .optional(),
+  })
+  .refine(
+    (data) => data.isPublic !== undefined || data.publicFields !== undefined,
+    {
+      message: "Veuillez modifier au moins une option de confidentialité.",
+    }
+  );
+
+export type ProfilePrivacyFormData = z.infer<typeof profilePrivacySchema>;

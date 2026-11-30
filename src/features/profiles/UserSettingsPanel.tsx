@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Award,
+  Check,
   CheckCircle2,
   Download,
   ExternalLink,
@@ -13,6 +14,7 @@ import {
   EyeOff,
   KeyRound,
   Loader2,
+  Lock,
   LogOut,
   Monitor,
   Moon,
@@ -27,6 +29,11 @@ import {
   updateAccountPrivacyAction,
   type UserFullProfile,
 } from "@/lib/actions/profile";
+import {
+  DEFAULT_PUBLIC_PROFILE_FIELDS,
+  PUBLIC_PROFILE_FIELDS_CATALOG,
+  type PublicProfileField,
+} from "@/lib/schemas/profile";
 import { ROUTES } from "@/lib/constants";
 import {
   readStoredThemePreference,
@@ -39,7 +46,9 @@ import { Button } from "@/components/ui/button";
 interface UserSettingsPanelProps {
   profile: UserFullProfile;
   isPublic: boolean;
+  publicFields?: PublicProfileField[];
   onPrivacyChange: (nextIsPublic: boolean) => void;
+  onPublicFieldsChange?: (nextFields: PublicProfileField[]) => void;
   isMentorOrExpert: boolean;
   mentorAvailable: boolean;
   isTogglingAvailability: boolean;
@@ -94,7 +103,9 @@ const THEME_OPTIONS: Array<{
 export function UserSettingsPanel({
   profile,
   isPublic,
+  publicFields: controlledPublicFields,
   onPrivacyChange,
+  onPublicFieldsChange,
   isMentorOrExpert,
   mentorAvailable,
   isTogglingAvailability,
@@ -119,7 +130,15 @@ export function UserSettingsPanel({
   } | null>(null);
 
   // Confidentialité
+  const [selectedPublicFields, setSelectedPublicFields] = useState<
+    PublicProfileField[]
+  >(
+    controlledPublicFields ??
+      profile.publicFields ?? [...DEFAULT_PUBLIC_PROFILE_FIELDS]
+  );
+  const [hasUnsavedFields, setHasUnsavedFields] = useState(false);
   const [isUpdatingPrivacy, setIsUpdatingPrivacy] = useState(false);
+  const [isSavingPublicFields, setIsSavingPublicFields] = useState(false);
   const [privacyFeedback, setPrivacyFeedback] = useState<{
     type: "success" | "error";
     message: string;
@@ -206,6 +225,66 @@ export function UserSettingsPanel({
       });
     } finally {
       setIsUpdatingPrivacy(false);
+    }
+  };
+
+  const handleTogglePublicField = (field: PublicProfileField) => {
+    setPrivacyFeedback(null);
+    setHasUnsavedFields(true);
+    setSelectedPublicFields((prev) =>
+      prev.includes(field)
+        ? prev.filter((item) => item !== field)
+        : PUBLIC_PROFILE_FIELDS_CATALOG.map((c) => c.field).filter(
+            (f) => f === field || prev.includes(f)
+          )
+    );
+  };
+
+  const handleResetDefaultPublicFields = () => {
+    setPrivacyFeedback(null);
+    setHasUnsavedFields(true);
+    setSelectedPublicFields([...DEFAULT_PUBLIC_PROFILE_FIELDS]);
+  };
+
+  const handleSelectAllPublicFields = () => {
+    setPrivacyFeedback(null);
+    setHasUnsavedFields(true);
+    setSelectedPublicFields(
+      PUBLIC_PROFILE_FIELDS_CATALOG.map((item) => item.field)
+    );
+  };
+
+  const handleSavePublicFields = async () => {
+    setPrivacyFeedback(null);
+    setIsSavingPublicFields(true);
+
+    try {
+      const result = await updateAccountPrivacyAction({
+        publicFields: selectedPublicFields,
+      });
+      if (result.success) {
+        const nextFields = result.publicFields ?? selectedPublicFields;
+        setSelectedPublicFields(nextFields);
+        onPublicFieldsChange?.(nextFields);
+        setHasUnsavedFields(false);
+        setPrivacyFeedback({
+          type: "success",
+          message: result.message,
+        });
+        router.refresh();
+      } else {
+        setPrivacyFeedback({
+          type: "error",
+          message: result.message,
+        });
+      }
+    } catch {
+      setPrivacyFeedback({
+        type: "error",
+        message: "Erreur lors de l'enregistrement de vos préférences publiques.",
+      });
+    } finally {
+      setIsSavingPublicFields(false);
     }
   };
 
@@ -462,8 +541,8 @@ export function UserSettingsPanel({
             </span>
             <span className="text-[11px] text-muted-foreground block mt-0.5">
               {isPublic
-                ? "Votre profil public peut être consulté par les membres autorisés."
-                : "Votre profil est masqué des consultations publiques."}
+                ? "Votre profil public est consultable uniquement avec les informations cochées ci-dessous."
+                : "Votre profil est entièrement masqué des consultations publiques."}
             </span>
             {isPublic && (
               <Link
@@ -491,6 +570,100 @@ export function UserSettingsPanel({
             <span>{isPublic ? "Public" : "Privé"}</span>
           </Button>
         </div>
+
+        {isPublic && (
+          <div className="p-4 sm:p-5 rounded-2xl bg-muted/30 border border-border space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="text-xs font-bold text-foreground">
+                  Informations affichées sur mon profil public ({selectedPublicFields.length}/
+                  {PUBLIC_PROFILE_FIELDS_CATALOG.length})
+                </h4>
+                <p className="text-[11px] text-muted-foreground">
+                  Cochez uniquement les éléments que vous souhaitez partager.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 text-[11px]">
+                <button
+                  type="button"
+                  onClick={handleSelectAllPublicFields}
+                  className="font-semibold text-secondary hover:underline"
+                >
+                  Tout cocher
+                </button>
+                <span className="text-muted-foreground">·</span>
+                <button
+                  type="button"
+                  onClick={handleResetDefaultPublicFields}
+                  className="font-semibold text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  Par défaut
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {PUBLIC_PROFILE_FIELDS_CATALOG.map((item) => {
+                const checked = selectedPublicFields.includes(item.field);
+                return (
+                  <button
+                    key={item.field}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={checked}
+                    onClick={() => handleTogglePublicField(item.field)}
+                    className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 cursor-pointer ${
+                      checked
+                        ? "border-secondary/50 bg-secondary/5 text-foreground"
+                        : "border-border bg-card text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <span
+                      className={`mt-0.5 w-4 h-4 rounded flex items-center justify-center shrink-0 border transition-colors ${
+                        checked
+                          ? "bg-secondary border-secondary text-white"
+                          : "border-border bg-background"
+                      }`}
+                    >
+                      {checked && <Check className="h-3 w-3" />}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="text-xs font-semibold text-foreground block">
+                        {item.label}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground block leading-snug">
+                        {item.description}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pt-2 border-t border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                <Lock className="h-3.5 w-3.5 text-secondary shrink-0" />
+                <span>
+                  E-mail, téléphone et données personnelles sensibles restent toujours privés.
+                </span>
+              </p>
+
+              <Button
+                type="button"
+                size="sm"
+                disabled={isSavingPublicFields || !hasUnsavedFields}
+                onClick={() => void handleSavePublicFields()}
+                className="rounded-xl text-xs font-semibold h-9 px-4 shrink-0"
+              >
+                {isSavingPublicFields && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                )}
+                <span>Enregistrer mes choix</span>
+              </Button>
+            </div>
+          </div>
+        )}
 
         {isMentorOrExpert && (
           <div className="p-4 rounded-2xl bg-muted/50 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">

@@ -23,6 +23,7 @@ import {
   Settings,
 } from "lucide-react";
 import type { UserFullProfile } from "@/lib/actions/profile";
+import type { PublicProfileField } from "@/lib/schemas/profile";
 import {
   updateUserFullProfileAction,
   uploadProfilePhotoAction,
@@ -155,6 +156,9 @@ export function UserProfileEditor({ initialProfile }: UserProfileEditorProps) {
     profile.disponibilite || ""
   );
   const [isPublic, setIsPublic] = useState(profile.isPublic);
+  const [publicFields, setPublicFields] = useState<PublicProfileField[]>(
+    profile.publicFields
+  );
 
   // Mentor spécifique
   const isMentorOrExpert =
@@ -383,6 +387,7 @@ export function UserProfileEditor({ initialProfile }: UserProfileEditorProps) {
       langues,
       disponibilite,
       isPublic,
+      publicFields,
       fonction,
       organisation,
       biographie,
@@ -423,6 +428,7 @@ export function UserProfileEditor({ initialProfile }: UserProfileEditorProps) {
               competences,
               objectifs,
               isPublic,
+              publicFields,
               completionScore: result.completionScore!,
               missingFields: prev.missingFields.filter(
                 (f) =>
@@ -715,9 +721,14 @@ export function UserProfileEditor({ initialProfile }: UserProfileEditorProps) {
         <UserSettingsPanel
           profile={profile}
           isPublic={isPublic}
+          publicFields={publicFields}
           onPrivacyChange={(nextIsPublic) => {
             setIsPublic(nextIsPublic);
             setProfile((prev) => ({ ...prev, isPublic: nextIsPublic }));
+          }}
+          onPublicFieldsChange={(nextFields) => {
+            setPublicFields(nextFields);
+            setProfile((prev) => ({ ...prev, publicFields: nextFields }));
           }}
           isMentorOrExpert={isMentorOrExpert}
           mentorAvailable={mentorAvailable}

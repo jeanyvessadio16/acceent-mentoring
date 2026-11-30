@@ -3,9 +3,36 @@
 import { revalidatePath } from "next/cache";
 import { apiRequest } from "@/lib/api/server-client";
 import { clearSessionCookies } from "@/lib/auth/session";
-import { profileUpdateSchema } from "@/lib/schemas/profile";
+import {
+  DEFAULT_PUBLIC_PROFILE_FIELDS,
+  PUBLIC_PROFILE_FIELD_VALUES,
+  PUBLIC_PROFILE_FIELDS_CATALOG,
+  profilePrivacySchema,
+  profileUpdateSchema,
+  type PublicProfileField,
+  type PublicProfileFieldCatalogItem,
+} from "@/lib/schemas/profile";
 import { calculateProfileCompletion } from "@/lib/utils/profile-completion";
 import { validateProfilePhotoBuffer } from "@/lib/utils/avatar-upload";
+
+const VALID_PUBLIC_FIELD_SET = new Set<string>(PUBLIC_PROFILE_FIELD_VALUES);
+
+function sanitizePublicFieldsList(
+  fields?: readonly string[] | null
+): PublicProfileField[] {
+  if (!Array.isArray(fields)) {
+    return [...DEFAULT_PUBLIC_PROFILE_FIELDS];
+  }
+  const seen = new Set<PublicProfileField>();
+  for (const item of fields) {
+    if (VALID_PUBLIC_FIELD_SET.has(item)) {
+      seen.add(item as PublicProfileField);
+    }
+  }
+  return PUBLIC_PROFILE_FIELDS_CATALOG.map((c) => c.field).filter((f) =>
+    seen.has(f)
+  );
+}
 
 export interface UserFullProfile {
   id: string;
@@ -37,6 +64,7 @@ export interface UserFullProfile {
   langues: string[];
   disponibilite: string | null;
   isPublic: boolean;
+  publicFields: PublicProfileField[];
 
   mentorProfile?: {
     id: string;
@@ -102,6 +130,7 @@ interface UsersMeApiResponse {
     langues?: string[] | null;
     disponibilite?: string | null;
     isPublic?: boolean | null;
+    publicFields?: string[] | null;
   } | null;
   mentorProfile?: {
     id: string;
@@ -196,6 +225,7 @@ export async function getCurrentUserProfile(): Promise<UserFullProfile | null> {
     langues: rawProfile?.langues || [],
     disponibilite: rawProfile?.disponibilite || null,
     isPublic: rawProfile?.isPublic ?? true,
+    publicFields: sanitizePublicFieldsList(rawProfile?.publicFields),
 
     mentorProfile: rawMentor
       ? {
@@ -264,6 +294,9 @@ export async function updateUserFullProfileAction(
       langues: data.langues,
       disponibilite: data.disponibilite?.trim() || undefined,
       isPublic: data.isPublic,
+      ...(data.publicFields !== undefined
+        ? { publicFields: data.publicFields }
+        : {}),
     },
   });
 
@@ -510,21 +543,76 @@ export async function deleteMyAccountAction(): Promise<{
   };
 }
 
+export interface UserPrivacySettingsData {
+  userId: string;
+  isPublic: boolean;
+  publicFields: PublicProfileField[];
+  availableFields: readonly PublicProfileFieldCatalogItem[];
+  alwaysPrivateFields: readonly string[];
+}
+
 /**
- * Server Action : Met à jour la visibilité publique du profil (`PATCH /users/me`)
+ * Server Action : Consulte les paramètres de confidentialité via `GET /users/me/privacy`
  */
-export async function updateAccountPrivacyAction(isPublic: boolean): Promise<{
+export async function getMyPrivacySettingsAction(): Promise<UserPrivacySettingsData | null> {
+  const res = await apiRequest<{
+    userId: string;
+    isPublic?: boolean;
+    publicFields?: string[];
+    availableFields?: PublicProfileFieldCatalogItem[];
+    alwaysPrivateFields?: string[];
+  }>("/users/me/privacy");
+
+  if (!res.ok || !res.data) {
+    return null;
+  }
+
+  return {
+    userId: res.data.userId,
+    isPublic: res.data.isPublic ?? true,
+    publicFields: sanitizePublicFieldsList(res.data.publicFields),
+    availableFields: res.data.availableFields ?? PUBLIC_PROFILE_FIELDS_CATALOG,
+    alwaysPrivateFields: res.data.alwaysPrivateFields ?? [],
+  };
+}
+
+/**
+ * Server Action : Met à jour la visibilité publique et les champs affichés (`PATCH /users/me/privacy`)
+ */
+export async function updateAccountPrivacyAction(
+  input:
+    | boolean
+    | {
+        isPublic?: boolean;
+        publicFields?: PublicProfileField[];
+      }
+): Promise<{
   success: boolean;
   isPublic?: boolean;
+  publicFields?: PublicProfileField[];
   message: string;
 }> {
-  const res = await apiRequest<{ profile?: { isPublic?: boolean } }>(
-    "/users/me",
-    {
-      method: "PATCH",
-      body: { isPublic },
-    }
-  );
+  const rawBody = typeof input === "boolean" ? { isPublic: input } : input;
+  const parsed = profilePrivacySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message:
+        parsed.error.issues[0]?.message ||
+        "Paramètres de confidentialité invalides.",
+    };
+  }
+
+  const res = await apiRequest<{
+    userId?: string;
+    message?: string;
+    isPublic?: boolean;
+    publicFields?: string[];
+    profile?: { isPublic?: boolean; publicFields?: string[] };
+  }>("/users/me/privacy", {
+    method: "PATCH",
+    body: parsed.data,
+  });
 
   if (!res.ok) {
     return {
@@ -536,13 +624,34 @@ export async function updateAccountPrivacyAction(isPublic: boolean): Promise<{
   }
 
   revalidateAllProfilePaths();
+  if (res.data?.userId) {
+    revalidatePath(`/profile/${res.data.userId}`);
+  }
+
+  const resolvedIsPublic =
+    res.data?.isPublic ??
+    res.data?.profile?.isPublic ??
+    parsed.data.isPublic ??
+    true;
+  const rawReturnedFields =
+    res.data?.publicFields ??
+    res.data?.profile?.publicFields ??
+    parsed.data.publicFields;
 
   return {
     success: true,
-    isPublic: res.data?.profile?.isPublic ?? isPublic,
-    message: isPublic
-      ? "Votre profil est désormais visible dans la communauté."
-      : "Votre profil est désormais privé.",
+    isPublic: resolvedIsPublic,
+    publicFields:
+      rawReturnedFields !== undefined
+        ? sanitizePublicFieldsList(rawReturnedFields)
+        : undefined,
+    message:
+      parsed.data.publicFields !== undefined &&
+      parsed.data.isPublic === undefined
+        ? "Vos préférences d'affichage public ont été enregistrées."
+        : resolvedIsPublic
+          ? "Votre profil est désormais visible dans la communauté."
+          : "Votre profil est désormais privé.",
   };
 }
 
@@ -553,9 +662,22 @@ export interface PublicUserProfileData {
   pays?: string | null;
   role: string;
   createdAt?: string;
+  publicFields?: PublicProfileField[];
+  photoUrl?: string | null;
+  ville?: string | null;
+  localisation?: string | null;
+  niveauEtude?: string | null;
+  secteurActivite?: string | null;
+  anneesExperience?: number | null;
+  competences?: string[];
+  centresInteret?: string[];
+  objectifs?: string[];
+  langues?: string[];
+  disponibilite?: string | null;
   profile?: {
     photoUrl?: string | null;
     ville?: string | null;
+    localisation?: string | null;
     niveauEtude?: string | null;
     secteurActivite?: string | null;
     anneesExperience?: number | null;
@@ -572,6 +694,9 @@ export interface PublicUserProfileData {
     anneesExperience?: number | null;
     expertises?: string[];
     secteurs?: string[];
+    langues?: string[];
+    disponibilites?: string | null;
+    photoUrl?: string | null;
     biographie?: string | null;
     linkedinUrl?: string | null;
     isAvailable?: boolean;
@@ -579,23 +704,21 @@ export interface PublicUserProfileData {
 }
 
 /**
- * Server Action : Consulter le profil public d'un membre via `GET /users/{id}/public` (F02)
+ * Server Action : Consulter le profil public d'un membre via `GET /users/{id}/public` (accès public)
  */
 export async function getPublicUserProfileAction(userId: string): Promise<{
-  status: "ok" | "private" | "unauthorized" | "not_found";
+  status: "ok" | "private" | "not_found";
   data?: PublicUserProfileData;
 }> {
-  if (!userId || !/^[a-zA-Z0-9_-]{6,64}$/.test(userId)) {
+  if (!userId || !/^[a-zA-Z0-9_-]{4,64}$/.test(userId)) {
     return { status: "not_found" };
   }
 
   const res = await apiRequest<PublicUserProfileData>(
-    `/users/${encodeURIComponent(userId)}/public`
+    `/users/${encodeURIComponent(userId)}/public`,
+    { auth: false }
   );
 
-  if (res.status === 401) {
-    return { status: "unauthorized" };
-  }
   if (res.status === 403) {
     return { status: "private" };
   }

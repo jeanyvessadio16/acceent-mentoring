@@ -66,6 +66,7 @@ const SAMPLE_PROFILE: UserFullProfile = {
   langues: ["Français"],
   disponibilite: "Soirs",
   isPublic: true,
+  publicFields: ["PHOTO", "PAYS", "VILLE", "COMPETENCES"],
   mentorProfile: null,
   completionScore: 80,
   missingFields: [],
@@ -179,6 +180,58 @@ describe("UserSettingsPanel", () => {
     expect(onPrivacyChange).toHaveBeenCalledWith(false);
     expect(
       await screen.findByText("Votre profil est désormais privé.")
+    ).toBeTruthy();
+  });
+
+  it("enregistre la sélection granulaire des champs publics via updateAccountPrivacyAction", async () => {
+    const onPublicFieldsChange = vi.fn();
+    mockUpdateAccountPrivacyAction.mockResolvedValue({
+      success: true,
+      isPublic: true,
+      publicFields: ["NOM_COMPLET", "PHOTO", "PAYS", "VILLE", "COMPETENCES"],
+      message: "Vos préférences de visibilité ont été enregistrées.",
+    });
+
+    render(
+      <UserSettingsPanel
+        profile={SAMPLE_PROFILE}
+        isPublic={true}
+        onPrivacyChange={vi.fn()}
+        onPublicFieldsChange={onPublicFieldsChange}
+        isMentorOrExpert={false}
+        mentorAvailable={true}
+        isTogglingAvailability={false}
+        onToggleMentorAvailability={vi.fn()}
+      />
+    );
+
+    const fullNameCheckbox = screen.getByRole("checkbox", {
+      name: /nom de famille complet/i,
+    });
+    fireEvent.click(fullNameCheckbox);
+
+    const saveButton = screen.getByRole("button", {
+      name: /enregistrer mes choix/i,
+    });
+    fireEvent.click(saveButton);
+
+    await waitFor(() => {
+      expect(mockUpdateAccountPrivacyAction).toHaveBeenCalledWith({
+        publicFields: ["NOM_COMPLET", "PHOTO", "PAYS", "VILLE", "COMPETENCES"],
+      });
+    });
+
+    expect(onPublicFieldsChange).toHaveBeenCalledWith([
+      "NOM_COMPLET",
+      "PHOTO",
+      "PAYS",
+      "VILLE",
+      "COMPETENCES",
+    ]);
+    expect(
+      await screen.findByText(
+        "Vos préférences de visibilité ont été enregistrées."
+      )
     ).toBeTruthy();
   });
 });
