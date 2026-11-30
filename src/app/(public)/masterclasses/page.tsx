@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 
 import { apiRequest } from "@/lib/api/server-client";
+import { MasterclassesScheduleCalendar } from "@/features/catalogs/MasterclassesScheduleCalendar";
 import { ROUTES } from "@/lib/constants";
+import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 
 export const instant = false;
 
@@ -30,6 +32,7 @@ interface PublicMasterclassCard {
   categorie: string;
   dateSession: string;
   duree: number;
+  imageUrl?: string | null;
   statut: string;
   maxParticipants: number | null;
 }
@@ -84,8 +87,27 @@ export default async function PublicMasterclassesCatalogPage() {
         </div>
       </section>
 
-      {/* Grille des masterclasses */}
-      <section className="max-w-6xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
+      {/* Calendrier Schedule-X & Grille des masterclasses */}
+      <section className="max-w-6xl mx-auto py-12 px-4 sm:px-6 lg:px-8 space-y-8">
+        <div className="bg-white rounded-3xl border border-border p-6 shadow-xs space-y-4">
+          <div className="flex items-center gap-2 border-b border-border/70 pb-3">
+            <Calendar className="h-5 w-5 text-primary" />
+            <div>
+              <h2 className="text-base font-bold text-foreground">
+                Calendrier des masterclasses
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Parcourez les prochains ateliers et conférences par semaine ou par mois.
+              </p>
+            </div>
+          </div>
+
+          <MasterclassesScheduleCalendar
+            masterclasses={masterclasses}
+            mode="public"
+          />
+        </div>
+
         {masterclasses.length === 0 ? (
           <div className="bg-white rounded-3xl border border-border p-10 text-center space-y-4">
             <GraduationCap className="h-10 w-10 text-muted-foreground mx-auto" />
@@ -117,12 +139,25 @@ export default async function PublicMasterclassesCatalogPage() {
                   })
                 : "Date à confirmer";
 
+              const safeImageUrl = sanitizeExternalUrl(mc.imageUrl);
+
               return (
                 <article
                   key={mc.id}
-                  className="bg-white rounded-3xl border border-border shadow-xs p-6 flex flex-col justify-between gap-5"
+                  className="bg-white rounded-3xl border border-border shadow-xs overflow-hidden flex flex-col justify-between"
                 >
-                  <div className="space-y-3">
+                  <div>
+                    {safeImageUrl && (
+                      <div className="aspect-[16/9] w-full bg-slate-100 border-b border-border overflow-hidden">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={safeImageUrl}
+                          alt={mc.titre}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className="p-6 pb-3 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="px-3 py-1 rounded-full text-[11px] font-semibold bg-secondary/10 text-secondary">
                         {mc.categorie}
@@ -161,9 +196,10 @@ export default async function PublicMasterclassesCatalogPage() {
                         </span>
                       )}
                     </div>
+                    </div>
                   </div>
 
-                  <div className="pt-4 border-t border-border/70">
+                  <div className="px-6 pb-6 pt-4 border-t border-border/70">
                     <Link
                       href={`${ROUTES.AUTH.LOGIN}?redirect=${encodeURIComponent(
                         ROUTES.MASTERCLASSES_CATALOG

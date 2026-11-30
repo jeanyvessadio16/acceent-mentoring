@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   ExternalLink,
+  ImagePlus,
   Loader2,
   Plus,
   RefreshCw,
@@ -22,11 +23,13 @@ import {
   createSlotAction,
   deleteSlotAction,
   rescheduleSessionAction,
+  updateSessionVisualAction,
   updateSlotAction,
   type AvailabilitySlotApiItem,
   type MentorshipSessionApiItem,
 } from "@/lib/actions/sessions";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
+import { readVisualFileAsDataUrl } from "@/lib/utils/visual-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -96,6 +99,9 @@ export function MentorCalendarClient({
   const [rescheduleStart, setRescheduleStart] = useState("10:00");
   const [rescheduleEnd, setRescheduleEnd] = useState("11:00");
   const [rescheduleUrl, setRescheduleUrl] = useState("");
+  const [visualTargetId, setVisualTargetId] = useState<string | null>(null);
+  const [visualUrlInput, setVisualUrlInput] = useState("");
+  const [visualBase64Input, setVisualBase64Input] = useState<string | null>(null);
   const [completeNotesMap, setCompleteNotesMap] = useState<
     Record<string, string>
   >({});
@@ -215,6 +221,56 @@ export function MentorCalendarClient({
     });
   }
 
+  async function handleVisualFileChange(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const parsed = await readVisualFileAsDataUrl(file);
+    if (!parsed.ok) {
+      setFeedback({ type: "error", text: parsed.error });
+      e.target.value = "";
+      return;
+    }
+    setVisualBase64Input(parsed.dataUrl);
+  }
+
+  function handleSaveSessionVisual(sessionId: string, clear = false) {
+    setFeedback(null);
+    startTransition(async () => {
+      const payload = clear
+        ? { imageUrl: null }
+        : visualBase64Input
+          ? { imageBase64: visualBase64Input }
+          : { imageUrl: visualUrlInput.trim() || null };
+
+      const res = await updateSessionVisualAction(sessionId, payload);
+      if (!res.ok || !res.data) {
+        setFeedback({
+          type: "error",
+          text: res.error ?? "Impossible de mettre à jour le visuel.",
+        });
+        return;
+      }
+
+      setSessions((prev) =>
+        prev.map((item) =>
+          item.id === sessionId ? { ...item, imageUrl: res.data!.imageUrl } : item
+        )
+      );
+      setVisualTargetId(null);
+      setVisualUrlInput("");
+      setVisualBase64Input(null);
+      setFeedback({
+        type: "success",
+        text: clear
+          ? "Visuel de la session retiré."
+          : "Visuel de la session enregistré.",
+      });
+      router.refresh();
+    });
+  }
+
   function handleSyncSessionCalendar(sessionId: string) {
     setFeedback(null);
     startTransition(async () => {
@@ -308,12 +364,12 @@ export function MentorCalendarClient({
         prev.map((item) =>
           item.id === sessionId
             ? {
-                ...item,
-                status: "RESCHEDULED",
-                dateDebut: res.data!.dateDebut,
-                dateFin: res.data!.dateFin,
-                meetingUrl: res.data!.meetingUrl,
-              }
+              ...item,
+              status: "RESCHEDULED",
+              dateDebut: res.data!.dateDebut,
+              dateFin: res.data!.dateFin,
+              meetingUrl: res.data!.meetingUrl,
+            }
             : item
         )
       );
@@ -329,11 +385,10 @@ export function MentorCalendarClient({
     <div className="space-y-6">
       {feedback && (
         <div
-          className={`p-3.5 rounded-2xl border text-xs font-medium ${
-            feedback.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-red-50 border-red-200 text-red-700"
-          }`}
+          className={`p-3.5 rounded-2xl border text-xs font-medium ${feedback.type === "success"
+            ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+            : "bg-red-50 border-red-200 text-red-700"
+            }`}
         >
           {feedback.text}
         </div>
@@ -365,29 +420,27 @@ export function MentorCalendarClient({
             {slots.map((slot) => (
               <div
                 key={slot.id}
-                className={`p-4 rounded-2xl border flex items-center justify-between gap-3 ${
-                  slot.isActive
-                    ? "bg-emerald-50/40 border-emerald-200/80"
-                    : "bg-slate-50 border-slate-200 opacity-75"
-                }`}
+                className={`p-4 rounded-2xl border flex items-center justify-between gap-3 ${slot.isActive
+                  ? "bg-emerald-50/40 border-emerald-200/80"
+                  : "bg-slate-50 border-slate-200 opacity-75"
+                  }`}
               >
                 <div className="space-y-1">
                   <p className="text-sm font-bold text-foreground">
                     {slot.isRecurring
                       ? getDayLabel(slot.dayOfWeek)
                       : slot.specificDate
-                      ? new Date(slot.specificDate).toLocaleDateString("fr-FR")
-                      : "Ponctuel"}
+                        ? new Date(slot.specificDate).toLocaleDateString("fr-FR")
+                        : "Ponctuel"}
                   </p>
                   <p className="text-xs text-muted-foreground font-medium">
                     {slot.startTime} – {slot.endTime}
                   </p>
                   <span
-                    className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                      slot.isActive
-                        ? "bg-emerald-100 text-emerald-700"
-                        : "bg-slate-200 text-slate-700"
-                    }`}
+                    className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${slot.isActive
+                      ? "bg-emerald-100 text-emerald-700"
+                      : "bg-slate-200 text-slate-700"
+                      }`}
                   >
                     {slot.isActive ? "Actif" : "En pause"}
                   </span>
@@ -522,16 +575,17 @@ export function MentorCalendarClient({
           <Calendar className="h-5 w-5 text-primary" />
           <div>
             <h2 className="text-base font-bold text-foreground">
-              Vue calendrier de vos sessions
+              Mon calendrier
             </h2>
             <p className="text-xs text-muted-foreground">
-              Visualisez votre planning par jour, semaine ou mois.
+              Vos créneaux disponibles et vos rendez-vous réservés.
             </p>
           </div>
         </div>
 
         <SessionsScheduleCalendar
           sessions={filteredSessions}
+          slots={slots}
           viewerRole="mentor"
         />
       </section>
@@ -559,11 +613,10 @@ export function MentorCalendarClient({
                   key={key}
                   type="button"
                   onClick={() => setStatusFilter(key)}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${
-                    statusFilter === key
-                      ? "bg-primary text-white border-primary"
-                      : "bg-white text-muted-foreground border-border"
-                  }`}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition-colors ${statusFilter === key
+                    ? "bg-primary text-white border-primary"
+                    : "bg-white text-muted-foreground border-border"
+                    }`}
                 >
                   {key === "ALL"
                     ? "Toutes"
@@ -587,6 +640,7 @@ export function MentorCalendarClient({
               const badge =
                 SESSION_BADGES[session.status] ?? SESSION_BADGES.SCHEDULED;
               const safeMeetingUrl = sanitizeExternalUrl(session.meetingUrl);
+              const safeImageUrl = sanitizeExternalUrl(session.imageUrl);
               const isActionable =
                 session.status === "SCHEDULED" ||
                 session.status === "RESCHEDULED";
@@ -597,33 +651,62 @@ export function MentorCalendarClient({
                   className="p-4 rounded-2xl border border-border/80 space-y-3"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm font-bold text-foreground">
-                          {session.titre}
-                        </h3>
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badge.className}`}
-                        >
-                          {badge.label}
-                        </span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Mentoré : {menteeName} ·{" "}
-                        {new Date(session.dateDebut).toLocaleString("fr-FR")} –{" "}
-                        {new Date(session.dateFin).toLocaleTimeString("fr-FR", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </p>
-                      {session.notes && (
-                        <p className="text-xs text-slate-600">
-                          Notes : {session.notes}
-                        </p>
+                    <div className="flex items-start gap-3">
+                      {safeImageUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={safeImageUrl}
+                          alt={session.titre}
+                          className="w-16 h-12 rounded-xl object-cover border border-border shrink-0"
+                        />
                       )}
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-sm font-bold text-foreground">
+                            {session.titre}
+                          </h3>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badge.className}`}
+                          >
+                            {badge.label}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Mentoré : {menteeName} ·{" "}
+                          {new Date(session.dateDebut).toLocaleString("fr-FR")} –{" "}
+                          {new Date(session.dateFin).toLocaleTimeString("fr-FR", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                        {session.notes && (
+                          <p className="text-xs text-slate-600">
+                            Notes : {session.notes}
+                          </p>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={isPending}
+                        onClick={() => {
+                          if (visualTargetId === session.id) {
+                            setVisualTargetId(null);
+                          } else {
+                            setVisualTargetId(session.id);
+                            setVisualUrlInput(session.imageUrl ?? "");
+                            setVisualBase64Input(null);
+                          }
+                        }}
+                        className="rounded-full"
+                      >
+                        <ImagePlus className="h-3 w-3 mr-1" />
+                        Visuel
+                      </Button>
                       {safeMeetingUrl && (
                         <a
                           href={safeMeetingUrl}
@@ -694,6 +777,55 @@ export function MentorCalendarClient({
                       )}
                     </div>
                   </div>
+
+                  {visualTargetId === session.id && (
+                    <div className="pt-3 border-t border-border/60 space-y-2">
+                      <Label className="text-xs font-semibold">
+                        Visuel de la session (JPG, PNG, WEBP max 5 Mo ou URL)
+                      </Label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <Input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={handleVisualFileChange}
+                          className="h-8 rounded-xl text-xs"
+                        />
+                        <Input
+                          type="url"
+                          value={visualUrlInput}
+                          onChange={(e) => {
+                            setVisualUrlInput(e.target.value);
+                            if (e.target.value.trim()) setVisualBase64Input(null);
+                          }}
+                          placeholder="https://..."
+                          className="h-8 rounded-xl text-xs"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        {safeImageUrl && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            disabled={isPending}
+                            onClick={() => handleSaveSessionVisual(session.id, true)}
+                            className="rounded-full text-red-600"
+                          >
+                            Retirer
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          size="xs"
+                          disabled={isPending}
+                          onClick={() => handleSaveSessionVisual(session.id, false)}
+                          className="rounded-full"
+                        >
+                          Enregistrer
+                        </Button>
+                      </div>
+                    </div>
+                  )}
 
                   {isActionable && (
                     <div className="pt-2 border-t border-border/60 flex flex-col sm:flex-row gap-2">

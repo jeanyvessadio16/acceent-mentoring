@@ -1436,7 +1436,7 @@ export function UserProfileEditor({ initialProfile }: UserProfileEditorProps) {
               <div className="p-4 rounded-2xl bg-slate-50 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <span className="text-xs font-bold text-foreground block">
-                    Disponibilité pour de nouveaux mentorés (F03)
+                    Recevoir de nouvelles demandes de mentorat
                   </span>
                   <span className="text-[11px] text-muted-foreground block mt-0.5">
                     {mentorAvailable
@@ -1531,7 +1531,7 @@ export function UserProfileEditor({ initialProfile }: UserProfileEditorProps) {
               {/* Expertises du mentor */}
               <div className="sm:col-span-2 space-y-2 pt-2 border-t border-border/70">
                 <label className="font-semibold text-foreground block">
-                  Domaines d&apos;expertise (F03)
+                  Domaines d&apos;expertise
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {mentorExpertises.map((exp) => (
@@ -1594,7 +1594,7 @@ export function UserProfileEditor({ initialProfile }: UserProfileEditorProps) {
               {/* Secteurs accompagnés */}
               <div className="sm:col-span-2 space-y-2">
                 <label className="font-semibold text-foreground block">
-                  Secteurs d&apos;activité mentorés (F03)
+                  Secteurs d&apos;activité accompagnés
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {mentorSecteurs.map((sec) => (

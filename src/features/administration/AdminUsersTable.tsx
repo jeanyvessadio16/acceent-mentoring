@@ -976,7 +976,7 @@ export function AdminUsersTable({
                   </div>
 
                   <div className="flex items-center justify-between text-slate-500 text-[11px]">
-                    <span>Identifiant Supabase Auth :</span>
+                    <span>Identifiant du compte :</span>
                     <code className="text-[10px] bg-white px-1.5 py-0.5 rounded border border-border">
                       {selectedUser.supabaseUid || selectedUser.id}
                     </code>
@@ -1084,8 +1084,7 @@ export function AdminUsersTable({
                   ) : (
                     <div className="flex items-center justify-between gap-3">
                       <p className="text-[11px] text-muted-foreground">
-                        Supprime le compte Supabase Auth, la base PostgreSQL et
-                        tous les fichiers associés.
+                        Supprime définitivement le compte, l&apos;historique et les documents associés.
                       </p>
                       <Button
                         type="button"

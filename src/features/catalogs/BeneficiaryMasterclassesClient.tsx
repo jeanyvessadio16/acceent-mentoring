@@ -24,6 +24,7 @@ import {
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MasterclassesScheduleCalendar } from "./MasterclassesScheduleCalendar";
 
 interface BeneficiaryMasterclassesClientProps {
   initialMasterclasses: MasterclassApiItem[];
@@ -161,6 +162,32 @@ export function BeneficiaryMasterclassesClient({
         </div>
       )}
 
+      {/* Calendrier interactif Schedule-X des masterclasses */}
+      <section className="bg-card rounded-3xl border border-border p-6 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 border-b border-border/70 pb-3">
+          <Calendar className="h-5 w-5 text-primary" />
+          <div>
+            <h2 className="text-base font-bold text-foreground">
+              Calendrier des masterclasses
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Cliquez sur un atelier pour consulter les détails ou vous inscrire.
+            </p>
+          </div>
+        </div>
+
+        <MasterclassesScheduleCalendar
+          masterclasses={filtered}
+          mode="beneficiary"
+          registeredIds={registeredIds}
+          accessMap={accessMap}
+          onRegister={handleRegister}
+          onUnregister={handleUnregister}
+          onLoadAccess={handleLoadAccess}
+          isPending={isPending}
+        />
+      </section>
+
       {filtered.length === 0 ? (
         <div className="bg-white rounded-3xl border border-border p-10 text-center space-y-2">
           <GraduationCap className="h-9 w-9 text-muted-foreground mx-auto" />
@@ -183,13 +210,25 @@ export function BeneficiaryMasterclassesClient({
             const safeReplayUrl = sanitizeExternalUrl(
               loadedLinks?.lienReplay ?? mc.lienReplay
             );
+            const safeImageUrl = sanitizeExternalUrl(mc.imageUrl);
 
             return (
               <article
                 key={mc.id}
-                className="bg-white rounded-3xl border border-border p-6 shadow-xs flex flex-col justify-between gap-4"
+                className="bg-white rounded-3xl border border-border overflow-hidden shadow-xs flex flex-col justify-between"
               >
-                <div className="space-y-3">
+                <div>
+                  {safeImageUrl && (
+                    <div className="aspect-[16/9] w-full bg-slate-100 border-b border-border overflow-hidden">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={safeImageUrl}
+                        alt={mc.titre}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="p-6 pb-2 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary">
                       {mc.categorie}
@@ -230,9 +269,10 @@ export function BeneficiaryMasterclassesClient({
                       {mc.duree} min
                     </span>
                   </div>
+                  </div>
                 </div>
 
-                <div className="pt-4 border-t border-border/70 flex flex-wrap items-center justify-between gap-2">
+                <div className="px-6 pb-6 pt-4 border-t border-border/70 flex flex-wrap items-center justify-between gap-2">
                   {isRegistered ? (
                     <>
                       <div className="flex flex-wrap items-center gap-2">

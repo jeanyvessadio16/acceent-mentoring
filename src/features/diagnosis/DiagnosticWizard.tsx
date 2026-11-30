@@ -381,10 +381,10 @@ export function DiagnosticWizard({
           <div className="space-y-1">
             <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
               <Target className="h-5 w-5 text-secondary" />
-              <span>Votre objectif & compétences cibles</span>
+              <span>Votre objectif &amp; vos besoins</span>
             </h2>
             <p className="text-xs text-muted-foreground">
-              Critère majeur (25% à 30% du score de compatibilité du matching).
+              Indiquez ce sur quoi vous souhaitez être accompagné en priorité.
             </p>
           </div>
 
@@ -592,12 +592,12 @@ export function DiagnosticWizard({
               {isSubmitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Calcul du matching en cours...</span>
+                  <span>Recherche des meilleurs mentors...</span>
                 </>
               ) : (
                 <>
                   <CheckCircle2 className="h-4 w-4" />
-                  <span>Valider mon diagnostic & Calculer le matching</span>
+                  <span>Valider et voir mes mentors</span>
                 </>
               )}
             </button>
@@ -605,7 +605,7 @@ export function DiagnosticWizard({
         </div>
       )}
 
-      {/* Étape 5 : Résultats du Matching & Recommandations (F05) */}
+      {/* Étape 5 : Résultats & Recommandations */}
       {step === 5 && (
         <div className="space-y-6 animate-in zoom-in-95 duration-300 text-center">
           <div className="mx-auto w-16 h-16 rounded-full bg-secondary/15 text-secondary flex items-center justify-center">
@@ -615,13 +615,13 @@ export function DiagnosticWizard({
           <div className="space-y-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-secondary/15 text-secondary">
               <Handshake className="h-3.5 w-3.5" />
-              Matching calculé avec succès
+              Diagnostic enregistré
             </span>
             <h2 className="text-2xl font-extrabold text-foreground">
-              Vos mentors recommandés sur-mesure
+              Mentors conseillés pour vous
             </h2>
             <p className="text-xs text-muted-foreground max-w-md mx-auto">
-              Grâce à votre diagnostic, notre moteur algorithmique multi-critères a identifié les mentors les plus adaptés pour vous accompagner vers votre objectif.
+              Voici les profils les plus proches de votre secteur, de vos objectifs et de vos disponibilités.
             </p>
           </div>
 

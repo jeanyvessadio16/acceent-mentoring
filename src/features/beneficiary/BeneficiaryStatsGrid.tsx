@@ -1,9 +1,4 @@
-import {
-  Users,
-  Calendar,
-  Compass,
-  Award,
-} from "lucide-react";
+import { Users, Calendar, Compass, CheckCircle2 } from "lucide-react";
 import type { BeneficiaryDashboardData } from "@/types";
 
 interface BeneficiaryStatsGridProps {
@@ -13,76 +8,67 @@ interface BeneficiaryStatsGridProps {
 export function BeneficiaryStatsGrid({ data }: BeneficiaryStatsGridProps) {
   const cards = [
     {
-      title: "Mentors Actifs",
+      title: "Mentors actifs",
       value: data.activeProgramsCount.toString(),
-      subtitle: data.activeProgramsCount > 0 ? "Accompagnement en cours" : "Aucun mentor actif",
       icon: Users,
       color: "text-secondary",
       bgLight: "bg-secondary/10",
     },
     {
-      title: "Sessions Planifiées",
+      title: "Prochains rendez-vous",
       value: data.upcomingSessionsCount.toString(),
-      subtitle: data.upcomingSessionsCount > 0 ? "Rendez-vous à venir" : "Aucune session planifiée",
       icon: Calendar,
       color: "text-primary",
       bgLight: "bg-primary/10",
     },
     {
-      title: "Progression du Parcours",
+      title: "Progression",
       value: `${data.averageProgress}%`,
-      subtitle: data.activeProgram ? data.activeProgram.titre : "En attente de démarrage",
       icon: Compass,
-      color: "text-accent",
-      bgLight: "bg-accent/10",
+      color: "text-secondary",
+      bgLight: "bg-accent/20",
       isProgress: true,
       progressValue: data.averageProgress,
     },
     {
-      title: "Sessions Réalisées",
+      title: "Séances terminées",
       value: data.completedSessionsCount.toString(),
-      subtitle: "Heures de mentoring validées",
-      icon: Award,
+      icon: CheckCircle2,
       color: "text-emerald-600",
       bgLight: "bg-emerald-50",
     },
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      {cards.map((card, idx) => {
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {cards.map((card) => {
         const Icon = card.icon;
         return (
           <div
-            key={idx}
-            className="p-5 rounded-2xl bg-white border border-border shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow"
+            key={card.title}
+            className="p-5 rounded-2xl bg-white border border-border/80 shadow-2xs flex flex-col justify-between gap-3"
           >
-            <div className="flex items-start justify-between">
-              <div className="space-y-1">
-                <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  {card.title}
-                </span>
-                <p className="text-2xl font-bold text-foreground">
-                  {card.value}
-                </p>
-              </div>
-              <div className={`p-2.5 rounded-xl ${card.bgLight} ${card.color}`}>
-                <Icon className="h-5 w-5" />
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                {card.title}
+              </span>
+              <div className={`p-2 rounded-xl ${card.bgLight} ${card.color}`}>
+                <Icon className="h-4 w-4" />
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 text-xs">
+            <div className="space-y-2">
+              <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+                {card.value}
+              </p>
               {card.isProgress && (
-                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden mb-2">
+                <div className="w-full bg-muted h-1.5 rounded-full overflow-hidden">
                   <div
-                    className="bg-secondary h-full transition-all duration-500"
+                    className="bg-secondary h-full rounded-full transition-all duration-500"
                     style={{ width: `${card.progressValue}%` }}
                   />
                 </div>
               )}
-              <span className="text-muted-foreground truncate block">
-                {card.subtitle}
-              </span>
             </div>
           </div>
         );

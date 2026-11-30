@@ -364,10 +364,10 @@ export function WorkspaceLayoutShell({
               />
               <div className="space-y-1">
                 <p className="text-xs sm:text-sm font-bold">
-                  Compte en attente de validation administrative
+                  Profil en cours de vérification
                 </p>
                 <p className="text-xs text-amber-800/90">
-                  Votre profil {roleLabel.toLowerCase()} est en cours d&apos;examen par l&apos;équipe ACCEENT. Vous pouvez compléter votre profil dès maintenant ; les publications et actions réservées aux comptes validés seront débloquées dès validation.
+                  L&apos;équipe ACCEENT vérifie actuellement votre dossier. Vos fonctionnalités complètes seront activées dès validation.
                 </p>
               </div>
             </div>

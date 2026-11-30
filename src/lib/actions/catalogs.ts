@@ -18,6 +18,7 @@ export interface MasterclassApiItem {
   categorie: string;
   dateSession: string;
   duree: number;
+  imageUrl?: string | null;
   lienLive?: string | null;
   lienReplay?: string | null;
   googleEventId?: string | null;
@@ -255,6 +256,8 @@ export async function createMasterclassAction(dto: {
   categorie: string;
   dateSession: string;
   duree: number;
+  imageUrl?: string;
+  imageBase64?: string;
   lienLive?: string;
   lienReplay?: string;
   statut?: MasterclassStatusValue;
@@ -283,6 +286,8 @@ export async function updateMasterclassAction(
     categorie: string;
     dateSession: string;
     duree: number;
+    imageUrl: string | null;
+    imageBase64: string;
     lienLive: string;
     lienReplay: string;
     statut: MasterclassStatusValue;

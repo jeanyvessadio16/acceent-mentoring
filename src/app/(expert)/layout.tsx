@@ -53,10 +53,7 @@ export default async function ExpertSpaceLayout({
   return (
     <WorkspaceLayoutShell
       roleLabel="Expert"
-      roleBadgeClassName="bg-purple-500/20 text-purple-300 border-purple-500/30"
-      headerTitle="Espace Expert"
-      headerSubtitle="Interventions techniques & Masterclasses"
-      headerIcon="award"
+      roleBadgeClassName="bg-accent/20 text-accent border-accent/30"
       homeHref={ROUTES.EXPERT.DASHBOARD}
       profileHref={ROUTES.EXPERT.PROFILE}
       navItems={navItems}

@@ -4,6 +4,8 @@ import {
   getAdminProgramsAction,
   getAdminSessionsAction,
 } from "@/lib/actions/admin";
+import { formatProgramStatus } from "@/lib/utils/display-labels";
+import { SessionsScheduleCalendar } from "@/features/sessions/SessionsScheduleCalendar";
 
 export const instant = false;
 
@@ -23,10 +25,10 @@ export default async function AdminSupervisionPage() {
     <div className="space-y-8">
       <div className="border-b border-border pb-4">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Supervision des Programmes &amp; Sessions
+          Parcours &amp; Séances
         </h1>
         <p className="text-sm text-muted-foreground">
-          Vue transversale des parcours mentor/mentoré et du calendrier global des séances (F16).
+          Suivi des accompagnements en cours et du calendrier des séances.
         </p>
       </div>
 
@@ -72,7 +74,7 @@ export default async function AdminSupervisionPage() {
                     </td>
                     <td className="py-3 pr-4">
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-secondary/10 text-secondary">
-                        {prog.status}
+                        {formatProgramStatus(prog.status)}
                       </span>
                     </td>
                     <td className="py-3 pr-4 font-bold text-primary">
@@ -90,16 +92,23 @@ export default async function AdminSupervisionPage() {
         )}
       </section>
 
-      {/* Tableau des sessions */}
-      <section className="bg-white rounded-3xl border border-border p-6 shadow-xs space-y-4">
+      {/* Calendrier Schedule-X & Tableau des sessions */}
+      <section className="bg-white rounded-3xl border border-border p-6 shadow-xs space-y-5">
         <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-3">
           <div className="flex items-center gap-2">
             <Calendar className="h-5 w-5 text-secondary" />
-            <h2 className="text-base font-bold text-foreground">
-              Sessions de mentoring ({sessions.length})
-            </h2>
+            <div>
+              <h2 className="text-base font-bold text-foreground">
+                Calendrier des séances ({sessions.length})
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Ensemble des rendez-vous planifiés sur la plateforme.
+              </p>
+            </div>
           </div>
         </div>
+
+        <SessionsScheduleCalendar sessions={sessions} viewerRole="admin" />
 
         {sessions.length === 0 ? (
           <p className="text-xs text-muted-foreground py-4 text-center">

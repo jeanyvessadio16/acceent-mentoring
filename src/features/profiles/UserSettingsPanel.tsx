@@ -458,7 +458,7 @@ export function UserSettingsPanel({
         <div className="p-4 rounded-2xl bg-muted/50 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <span className="text-xs font-semibold text-foreground block">
-              Profil visible dans la communauté (F02)
+              Profil visible dans la communauté
             </span>
             <span className="text-[11px] text-muted-foreground block mt-0.5">
               {isPublic
@@ -498,7 +498,7 @@ export function UserSettingsPanel({
               <Award className="h-4 w-4 text-secondary mt-0.5 shrink-0" />
               <div>
                 <span className="text-xs font-semibold text-foreground block">
-                  Disponibilité Mentorat (F03)
+                  Disponibilité mentorat
                 </span>
                 <span className="text-[11px] text-muted-foreground block mt-0.5">
                   {mentorAvailable

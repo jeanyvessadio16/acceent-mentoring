@@ -30,6 +30,7 @@ export interface MentorshipSessionApiItem {
   titre: string;
   dateDebut: string;
   dateFin: string;
+  imageUrl?: string | null;
   meetingUrl: string | null;
   googleEventId?: string | null;
   googleEventHtmlLink?: string | null;
@@ -203,6 +204,8 @@ export async function bookSessionAction(payload: {
   titre: string;
   dateDebut: string;
   dateFin: string;
+  imageUrl?: string;
+  imageBase64?: string;
   meetingUrl?: string;
   notes?: string;
 }): Promise<{
@@ -231,6 +234,8 @@ export async function rescheduleSessionAction(
   payload: {
     dateDebut: string;
     dateFin: string;
+    imageUrl?: string | null;
+    imageBase64?: string;
     meetingUrl?: string;
     notes?: string;
   }
@@ -317,4 +322,34 @@ export async function submitSessionFeedbackAction(
 
   revalidateSessionPaths();
   return { ok: true };
+}
+
+export async function updateSessionVisualAction(
+  sessionId: string,
+  payload: {
+    imageUrl?: string | null;
+    imageBase64?: string;
+  }
+): Promise<{
+  ok: boolean;
+  data?: MentorshipSessionApiItem;
+  error?: string;
+}> {
+  const res = await apiRequest<MentorshipSessionApiItem>(
+    `/sessions/${sessionId}/visual`,
+    {
+      method: "PATCH",
+      body: payload,
+    }
+  );
+
+  if (!res.ok || !res.data) {
+    return {
+      ok: false,
+      error: res.error ?? "Impossible de mettre à jour le visuel de la session.",
+    };
+  }
+
+  revalidateSessionPaths();
+  return { ok: true, data: res.data };
 }

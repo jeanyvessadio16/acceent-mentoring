@@ -133,11 +133,11 @@ export function BeneficiarySessionsClient({
         prev.map((s) =>
           s.id === sessionId
             ? {
-                ...s,
-                status: "RESCHEDULED",
-                dateDebut: res.data!.dateDebut,
-                dateFin: res.data!.dateFin,
-              }
+              ...s,
+              status: "RESCHEDULED",
+              dateDebut: res.data!.dateDebut,
+              dateFin: res.data!.dateFin,
+            }
             : s
         )
       );
@@ -197,11 +197,11 @@ export function BeneficiarySessionsClient({
         prev.map((s) =>
           s.id === sessionId
             ? {
-                ...s,
-                rating,
-                feedbackMentee: text ?? s.feedbackMentee ?? s.feedback ?? null,
-                feedback: text ?? s.feedbackMentee ?? s.feedback ?? null,
-              }
+              ...s,
+              rating,
+              feedbackMentee: text ?? s.feedbackMentee ?? s.feedback ?? null,
+              feedback: text ?? s.feedbackMentee ?? s.feedback ?? null,
+            }
             : s
         )
       );
@@ -222,11 +222,10 @@ export function BeneficiarySessionsClient({
               key={key}
               type="button"
               onClick={() => setStatusFilter(key)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                statusFilter === key
-                  ? "bg-primary text-white border-primary"
-                  : "bg-white text-muted-foreground border-border"
-              }`}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${statusFilter === key
+                ? "bg-primary text-white border-primary"
+                : "bg-white text-muted-foreground border-border"
+                }`}
             >
               {key === "ALL"
                 ? `Toutes (${sessions.length})`
@@ -238,11 +237,10 @@ export function BeneficiarySessionsClient({
 
       {feedback && (
         <div
-          className={`p-3.5 rounded-2xl border text-xs font-medium ${
-            feedback.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-red-50 border-red-200 text-red-700"
-          }`}
+          className={`p-3.5 rounded-2xl border text-xs font-medium ${feedback.type === "success"
+            ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+            : "bg-red-50 border-red-200 text-red-700"
+            }`}
         >
           {feedback.text}
         </div>
@@ -287,6 +285,7 @@ export function BeneficiarySessionsClient({
               : "Mentor ACCEENT";
             const badge =
               SESSION_BADGES[session.status] ?? SESSION_BADGES.SCHEDULED;
+            const safeImageUrl = sanitizeExternalUrl(session.imageUrl);
             const safeMeetingUrl = sanitizeExternalUrl(session.meetingUrl);
             const isActionable =
               session.status === "SCHEDULED" ||
@@ -298,30 +297,40 @@ export function BeneficiarySessionsClient({
                 className="bg-white rounded-3xl border border-border p-6 shadow-xs space-y-4"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-base font-bold text-foreground">
-                        {session.titre}
-                      </h2>
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badge.className}`}
-                      >
-                        {badge.label}
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Avec {mentorName} ·{" "}
-                      {new Date(session.dateDebut).toLocaleString("fr-FR")} –{" "}
-                      {new Date(session.dateFin).toLocaleTimeString("fr-FR", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </p>
-                    {session.notes && (
-                      <p className="text-xs text-slate-600">
-                        Notes : {session.notes}
-                      </p>
+                  <div className="flex items-start gap-3.5">
+                    {safeImageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={safeImageUrl}
+                        alt={session.titre}
+                        className="w-16 h-12 rounded-xl object-cover border border-border shrink-0"
+                      />
                     )}
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-base font-bold text-foreground">
+                          {session.titre}
+                        </h2>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badge.className}`}
+                        >
+                          {badge.label}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Avec {mentorName} ·{" "}
+                        {new Date(session.dateDebut).toLocaleString("fr-FR")} –{" "}
+                        {new Date(session.dateFin).toLocaleTimeString("fr-FR", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </p>
+                      {session.notes && (
+                        <p className="text-xs text-slate-600">
+                          Notes : {session.notes}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -455,54 +464,54 @@ export function BeneficiarySessionsClient({
                           </span>
                         </div>
                       ) : (
-                      <form
-                        onSubmit={(e) => handleSubmitFeedback(e, session.id)}
-                        className="flex flex-col sm:flex-row gap-2 items-end"
-                      >
-                        <div className="space-y-1">
-                          <Label className="text-xs">Note (/5)</Label>
-                          <select
-                            aria-label="Note de la session"
-                            value={ratingMap[session.id] ?? 5}
-                            onChange={(e) =>
-                              setRatingMap((prev) => ({
-                                ...prev,
-                                [session.id]: Number(e.target.value),
-                              }))
-                            }
-                            className="h-9 rounded-xl border border-input bg-white px-3 text-xs"
-                          >
-                            <option value={5}>5 / 5</option>
-                            <option value={4}>4 / 5</option>
-                            <option value={3}>3 / 5</option>
-                            <option value={2}>2 / 5</option>
-                            <option value={1}>1 / 5</option>
-                          </select>
-                        </div>
-                        <div className="flex-1 w-full space-y-1">
-                          <Label className="text-xs">Votre commentaire</Label>
-                          <Input
-                            value={feedbackMap[session.id] ?? ""}
-                            onChange={(e) =>
-                              setFeedbackMap((prev) => ({
-                                ...prev,
-                                [session.id]: e.target.value,
-                              }))
-                            }
-                            placeholder="Partagez votre retour sur cette séance..."
-                            className="h-9 rounded-xl text-xs"
-                          />
-                        </div>
-                        <Button
-                          type="submit"
-                          size="sm"
-                          disabled={isPending}
-                          className="rounded-full h-9 text-xs shrink-0"
+                        <form
+                          onSubmit={(e) => handleSubmitFeedback(e, session.id)}
+                          className="flex flex-col sm:flex-row gap-2 items-end"
                         >
-                          <MessageSquare className="h-3.5 w-3.5 mr-1.5" />
-                          Envoyer mon avis
-                        </Button>
-                      </form>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Note (/5)</Label>
+                            <select
+                              aria-label="Note de la session"
+                              value={ratingMap[session.id] ?? 5}
+                              onChange={(e) =>
+                                setRatingMap((prev) => ({
+                                  ...prev,
+                                  [session.id]: Number(e.target.value),
+                                }))
+                              }
+                              className="h-9 rounded-xl border border-input bg-white px-3 text-xs"
+                            >
+                              <option value={5}>5 / 5</option>
+                              <option value={4}>4 / 5</option>
+                              <option value={3}>3 / 5</option>
+                              <option value={2}>2 / 5</option>
+                              <option value={1}>1 / 5</option>
+                            </select>
+                          </div>
+                          <div className="flex-1 w-full space-y-1">
+                            <Label className="text-xs">Votre commentaire</Label>
+                            <Input
+                              value={feedbackMap[session.id] ?? ""}
+                              onChange={(e) =>
+                                setFeedbackMap((prev) => ({
+                                  ...prev,
+                                  [session.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Partagez votre retour sur cette séance..."
+                              className="h-9 rounded-xl text-xs"
+                            />
+                          </div>
+                          <Button
+                            type="submit"
+                            size="sm"
+                            disabled={isPending}
+                            className="rounded-full h-9 text-xs shrink-0"
+                          >
+                            <MessageSquare className="h-3.5 w-3.5 mr-1.5" />
+                            Envoyer mon avis
+                          </Button>
+                        </form>
                       );
                     })()}
                   </div>

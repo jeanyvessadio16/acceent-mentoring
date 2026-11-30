@@ -46,7 +46,7 @@ export default async function BeneficiaryMentorRequestPage({
         <div className="space-y-2 border-b border-border pb-5">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary">
             <Handshake className="h-3.5 w-3.5" />
-            Demande d&apos;accompagnement (F07)
+            Nouvelle demande de mentorat
           </span>
           <h1 className="text-2xl font-bold text-foreground">
             Contacter {mentorName}

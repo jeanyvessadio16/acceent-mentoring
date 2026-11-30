@@ -7,10 +7,12 @@ import {
   CheckCircle2,
   ExternalLink,
   GraduationCap,
+  ImagePlus,
   Loader2,
   Plus,
   Trash2,
   Users,
+  X,
 } from "lucide-react";
 
 import {
@@ -24,9 +26,11 @@ import {
   type MasterclassStatusValue,
 } from "@/lib/actions/catalogs";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
+import { readVisualFileAsDataUrl } from "@/lib/utils/visual-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MasterclassesScheduleCalendar } from "./MasterclassesScheduleCalendar";
 
 interface MasterclassManagerClientProps {
   initialMasterclasses: MasterclassApiItem[];
@@ -47,8 +51,14 @@ export function MasterclassManagerClient({
   const [duree, setDuree] = useState("60");
   const [lienLive, setLienLive] = useState("");
   const [lienReplay, setLienReplay] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [maxParticipants, setMaxParticipants] = useState("");
   const [description, setDescription] = useState("");
+
+  const [visualEditId, setVisualEditId] = useState<string | null>(null);
+  const [editImageUrl, setEditImageUrl] = useState("");
+  const [editImageBase64, setEditImageBase64] = useState<string | null>(null);
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [registrationsMap, setRegistrationsMap] = useState<
@@ -86,6 +96,8 @@ export function MasterclassManagerClient({
         description: description.trim(),
         dateSession: new Date(dateSession).toISOString(),
         duree: Math.max(15, Number(duree) || 60),
+        imageUrl: imageBase64 ? undefined : imageUrl.trim() || undefined,
+        imageBase64: imageBase64 || undefined,
         lienLive: lienLive.trim() || undefined,
         lienReplay: lienReplay.trim() || undefined,
         maxParticipants: maxParticipants
@@ -109,10 +121,68 @@ export function MasterclassManagerClient({
       setDuree("60");
       setLienLive("");
       setLienReplay("");
+      setImageUrl("");
+      setImageBase64(null);
       setMaxParticipants("");
       setDescription("");
       setShowCreateForm(false);
       setFeedback({ type: "success", text: "Masterclass planifiée !" });
+      router.refresh();
+    });
+  }
+
+  async function handleCreateVisualFileChange(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const parsed = await readVisualFileAsDataUrl(file);
+    if (!parsed.ok) {
+      setFeedback({ type: "error", text: parsed.error });
+      e.target.value = "";
+      return;
+    }
+    setImageBase64(parsed.dataUrl);
+  }
+
+  async function handleEditVisualFileChange(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const parsed = await readVisualFileAsDataUrl(file);
+    if (!parsed.ok) {
+      setFeedback({ type: "error", text: parsed.error });
+      e.target.value = "";
+      return;
+    }
+    setEditImageBase64(parsed.dataUrl);
+  }
+
+  function handleSaveVisual(mcId: string, clear = false) {
+    setFeedback(null);
+    startTransition(async () => {
+      const payload = clear
+        ? { imageUrl: null }
+        : editImageBase64
+          ? { imageBase64: editImageBase64 }
+          : { imageUrl: editImageUrl.trim() || null };
+
+      const res = await updateMasterclassAction(mcId, payload);
+      if (!res.ok || !res.data) {
+        setFeedback({
+          type: "error",
+          text: res.error ?? "Impossible de mettre à jour le visuel.",
+        });
+        return;
+      }
+      setMasterclasses((prev) =>
+        prev.map((m) => (m.id === mcId ? { ...m, imageUrl: res.data!.imageUrl } : m))
+      );
+      setVisualEditId(null);
+      setEditImageUrl("");
+      setEditImageBase64(null);
+      setFeedback({ type: "success", text: "Visuel de la masterclass mis à jour." });
       router.refresh();
     });
   }
@@ -202,11 +272,10 @@ export function MasterclassManagerClient({
 
       {feedback && (
         <div
-          className={`p-3.5 rounded-2xl border text-xs font-medium ${
-            feedback.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-red-50 border-red-200 text-red-700"
-          }`}
+          className={`p-3.5 rounded-2xl border text-xs font-medium ${feedback.type === "success"
+            ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+            : "bg-red-50 border-red-200 text-red-700"
+            }`}
         >
           {feedback.text}
         </div>
@@ -317,6 +386,54 @@ export function MasterclassManagerClient({
               />
             </div>
 
+            <div className="md:col-span-2 space-y-2 rounded-2xl border border-border/80 bg-slate-50/60 p-4">
+              <Label className="text-xs font-semibold flex items-center gap-1.5">
+                <ImagePlus className="h-3.5 w-3.5 text-primary" />
+                Visuel / affiche de la session (optionnel — JPG, PNG ou WEBP, max 5 Mo)
+              </Label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleCreateVisualFileChange}
+                  className="rounded-xl bg-white text-xs"
+                />
+                <Input
+                  type="url"
+                  value={imageUrl}
+                  onChange={(e) => {
+                    setImageUrl(e.target.value);
+                    if (e.target.value.trim()) setImageBase64(null);
+                  }}
+                  placeholder="Ou coller un lien d'image https://..."
+                  className="rounded-xl bg-white text-xs"
+                />
+              </div>
+              {(imageBase64 || sanitizeExternalUrl(imageUrl)) && (
+                <div className="flex items-center gap-3 pt-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={imageBase64 || sanitizeExternalUrl(imageUrl)!}
+                    alt="Aperçu du visuel"
+                    className="h-16 w-28 rounded-xl object-cover border border-border"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => {
+                      setImageBase64(null);
+                      setImageUrl("");
+                    }}
+                    className="rounded-full text-xs text-muted-foreground"
+                  >
+                    <X className="h-3.5 w-3.5 mr-1" />
+                    Retirer l&apos;aperçu
+                  </Button>
+                </div>
+              )}
+            </div>
+
             <div className="md:col-span-2 space-y-1.5">
               <Label htmlFor="mc-desc">Description *</Label>
               <textarea
@@ -347,6 +464,26 @@ export function MasterclassManagerClient({
         </form>
       )}
 
+      {/* Calendrier interactif Schedule-X des masterclasses */}
+      <section className="bg-card rounded-3xl border border-border p-6 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 border-b border-border/70 pb-3">
+          <Calendar className="h-5 w-5 text-primary" />
+          <div>
+            <h2 className="text-base font-bold text-foreground">
+              Calendrier des masterclasses
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Vue par semaine, mois, jour ou liste.
+            </p>
+          </div>
+        </div>
+
+        <MasterclassesScheduleCalendar
+          masterclasses={masterclasses}
+          mode="manage"
+        />
+      </section>
+
       {masterclasses.length === 0 ? (
         <div className="bg-white rounded-3xl border border-border p-10 text-center space-y-2">
           <GraduationCap className="h-9 w-9 text-muted-foreground mx-auto" />
@@ -364,6 +501,7 @@ export function MasterclassManagerClient({
             const safeLive = sanitizeExternalUrl(mc.lienLive);
             const safeReplay = sanitizeExternalUrl(mc.lienReplay);
             const safeCalendarUrl = sanitizeExternalUrl(mc.googleEventHtmlLink);
+            const safeImageUrl = sanitizeExternalUrl(mc.imageUrl);
             const regs = registrationsMap[mc.id];
             const isExpanded = expandedId === mc.id;
 
@@ -373,32 +511,60 @@ export function MasterclassManagerClient({
                 className="bg-white rounded-2xl border border-border p-5 shadow-xs space-y-3"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-bold text-foreground">
-                        {mc.titre}
-                      </h3>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/10 text-primary">
-                        {mc.categorie}
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-2">
-                      <span>{mc.intervenant}</span>
-                      <span className="inline-flex items-center gap-1">
-                        <Calendar className="h-3.5 w-3.5" />
-                        {new Date(mc.dateSession).toLocaleString("fr-FR")} (
-                        {mc.duree} min)
-                      </span>
-                      {mc._count?.registrations !== undefined && (
-                        <span>
-                          · {mc._count.registrations} inscrit
-                          {mc._count.registrations > 1 ? "s" : ""}
+                  <div className="flex items-start gap-3.5">
+                    {safeImageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={safeImageUrl}
+                        alt={mc.titre}
+                        className="w-20 h-14 rounded-xl object-cover border border-border shrink-0"
+                      />
+                    )}
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm font-bold text-foreground">
+                          {mc.titre}
+                        </h3>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/10 text-primary">
+                          {mc.categorie}
                         </span>
-                      )}
-                    </p>
+                      </div>
+                      <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-2">
+                        <span>{mc.intervenant}</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="h-3.5 w-3.5" />
+                          {new Date(mc.dateSession).toLocaleString("fr-FR")} (
+                          {mc.duree} min)
+                        </span>
+                        {mc._count?.registrations !== undefined && (
+                          <span>
+                            · {mc._count.registrations} inscrit
+                            {mc._count.registrations > 1 ? "s" : ""}
+                          </span>
+                        )}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => {
+                        if (visualEditId === mc.id) {
+                          setVisualEditId(null);
+                        } else {
+                          setVisualEditId(mc.id);
+                          setEditImageUrl(mc.imageUrl ?? "");
+                          setEditImageBase64(null);
+                        }
+                      }}
+                      className="rounded-full"
+                    >
+                      <ImagePlus className="h-3.5 w-3.5 mr-1" />
+                      Visuel
+                    </Button>
                     {safeLive && (
                       <a
                         href={safeLive}
@@ -471,6 +637,55 @@ export function MasterclassManagerClient({
                     </button>
                   </div>
                 </div>
+
+                {visualEditId === mc.id && (
+                  <div className="pt-3 border-t border-border/70 space-y-2.5">
+                    <Label className="text-xs font-semibold">
+                      Mettre à jour le visuel (JPG, PNG, WEBP max 5 Mo ou URL)
+                    </Label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <Input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={handleEditVisualFileChange}
+                        className="h-9 rounded-xl text-xs"
+                      />
+                      <Input
+                        type="url"
+                        value={editImageUrl}
+                        onChange={(e) => {
+                          setEditImageUrl(e.target.value);
+                          if (e.target.value.trim()) setEditImageBase64(null);
+                        }}
+                        placeholder="https://..."
+                        className="h-9 rounded-xl text-xs"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {safeImageUrl && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          disabled={isPending}
+                          onClick={() => handleSaveVisual(mc.id, true)}
+                          className="rounded-full text-red-600 hover:text-red-700"
+                        >
+                          Supprimer le visuel
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        size="xs"
+                        disabled={isPending}
+                        onClick={() => handleSaveVisual(mc.id, false)}
+                        className="rounded-full"
+                      >
+                        Enregistrer le visuel
+                      </Button>
+                    </div>
+                  </div>
+                )}
 
                 {isExpanded && (
                   <div className="pt-3 border-t border-border/70 space-y-2">

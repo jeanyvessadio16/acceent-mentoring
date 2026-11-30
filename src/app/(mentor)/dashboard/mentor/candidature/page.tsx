@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Clock, ShieldCheck, CheckCircle2, XCircle, ArrowRight, UserCheck } from "lucide-react";
 import { getMentorWorkspaceDataAction } from "@/lib/actions/workspace";
+import { formatValidationStatus } from "@/lib/utils/display-labels";
 import { ROUTES } from "@/lib/constants";
 
 export const instant = false;
@@ -45,8 +46,8 @@ export default async function MentorCandidaturePage() {
         </div>
 
         <div className="space-y-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-800 border border-border">
-            Statut actuel : {status}
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-muted text-foreground border border-border">
+            {formatValidationStatus(status)}
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground">
             {isApproved

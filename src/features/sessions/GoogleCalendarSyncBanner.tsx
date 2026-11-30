@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   CalendarCheck2,
@@ -25,53 +25,86 @@ interface GoogleCalendarSyncBannerProps {
   returnTo: string;
 }
 
+type BannerNotice = {
+  type: "success" | "error";
+  text: string;
+};
+
+let cachedCalendarFlash: BannerNotice | null | undefined;
+const emptySubscribe = () => () => {};
+const getServerFlashSnapshot = (): BannerNotice | null => null;
+
+function getClientFlashSnapshot(): BannerNotice | null {
+  if (typeof window === "undefined") return null;
+  if (cachedCalendarFlash !== undefined) return cachedCalendarFlash;
+
+  const params = new URLSearchParams(window.location.search);
+  const calState = params.get("calendar");
+  if (!calState) {
+    cachedCalendarFlash = null;
+    return null;
+  }
+
+  const synced = Number(params.get("synced") || "0");
+  if (calState === "connected") {
+    cachedCalendarFlash = {
+      type: "success",
+      text:
+        synced > 0
+          ? `Google Agenda connecté avec succès ! ${synced} session(s) à venir ont été ajoutées automatiquement avec lien Google Meet.`
+          : "Google Agenda connecté avec succès ! Vos prochaines sessions généreront automatiquement une invitation et un lien Google Meet.",
+    };
+  } else if (calState === "cancelled") {
+    cachedCalendarFlash = {
+      type: "error",
+      text: "La connexion à Google Agenda a été annulée.",
+    };
+  } else if (calState === "missing_scope") {
+    cachedCalendarFlash = {
+      type: "error",
+      text: "Autorisation incomplète : veuillez cocher la case « Voir et modifier les événements dans vos agendas » sur l'écran Google pour activer la synchronisation.",
+    };
+  } else if (calState === "error") {
+    cachedCalendarFlash = {
+      type: "error",
+      text: "Impossible de finaliser la connexion Google Agenda. Veuillez réessayer.",
+    };
+  } else {
+    cachedCalendarFlash = null;
+  }
+
+  return cachedCalendarFlash;
+}
+
 export function GoogleCalendarSyncBanner({
   initialStatus,
   returnTo,
 }: GoogleCalendarSyncBannerProps) {
   const router = useRouter();
-  const [status, setStatus] = useState<GoogleCalendarStatus>(initialStatus);
-  const [notice, setNotice] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
+  const [optimisticDisconnected, setOptimisticDisconnected] = useState(false);
+  const [actionNotice, setActionNotice] = useState<BannerNotice | null>(null);
+  const flashNotice = useSyncExternalStore(
+    emptySubscribe,
+    getClientFlashSnapshot,
+    getServerFlashSnapshot
+  );
+  const [flashDismissed, setFlashDismissed] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  useEffect(() => {
-    setStatus(initialStatus);
-  }, [initialStatus]);
+  const status: GoogleCalendarStatus = optimisticDisconnected
+    ? {
+        ...initialStatus,
+        connected: false,
+        googleEmail: null,
+      }
+    : initialStatus;
+
+  const notice = actionNotice ?? (flashDismissed ? null : flashNotice);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    const calState = params.get("calendar");
-    if (!calState) return;
-
-    const synced = Number(params.get("synced") || "0");
-    if (calState === "connected") {
-      setNotice({
-        type: "success",
-        text:
-          synced > 0
-            ? `Google Agenda connecté avec succès ! ${synced} session(s) à venir ont été ajoutées automatiquement avec lien Google Meet.`
-            : "Google Agenda connecté avec succès ! Vos prochaines sessions généreront automatiquement une invitation et un lien Google Meet.",
-      });
-    } else if (calState === "cancelled") {
-      setNotice({
-        type: "error",
-        text: "La connexion à Google Agenda a été annulée.",
-      });
-    } else if (calState === "missing_scope") {
-      setNotice({
-        type: "error",
-        text: "Autorisation incomplète : veuillez cocher la case « Voir et modifier les événements dans vos agendas » sur l'écran Google pour activer la synchronisation.",
-      });
-    } else if (calState === "error") {
-      setNotice({
-        type: "error",
-        text: "Impossible de finaliser la connexion Google Agenda. Veuillez réessayer.",
-      });
-    }
+    if (!params.has("calendar") && !params.has("synced")) return;
 
     params.delete("calendar");
     params.delete("synced");
@@ -80,12 +113,19 @@ export function GoogleCalendarSyncBanner({
     window.history.replaceState(null, "", cleanUrl);
   }, []);
 
+  function clearNotices() {
+    cachedCalendarFlash = null;
+    setFlashDismissed(true);
+    setActionNotice(null);
+  }
+
   function handleConnect() {
-    setNotice(null);
+    clearNotices();
+    setOptimisticDisconnected(false);
     startTransition(async () => {
       const res = await getGoogleCalendarAuthUrlAction(returnTo);
       if (!res.ok || !res.authUrl) {
-        setNotice({
+        setActionNotice({
           type: "error",
           text:
             res.error ??
@@ -98,11 +138,11 @@ export function GoogleCalendarSyncBanner({
   }
 
   function handleSyncUpcoming() {
-    setNotice(null);
+    clearNotices();
     startTransition(async () => {
       const res = await syncUpcomingGoogleCalendarAction();
       if (!res.ok) {
-        setNotice({
+        setActionNotice({
           type: "error",
           text: res.error ?? "Échec de la synchronisation Google Agenda.",
         });
@@ -110,7 +150,7 @@ export function GoogleCalendarSyncBanner({
       }
 
       const count = res.syncedCount ?? 0;
-      setNotice({
+      setActionNotice({
         type: "success",
         text:
           count > 0
@@ -122,22 +162,18 @@ export function GoogleCalendarSyncBanner({
   }
 
   function handleDisconnect() {
-    setNotice(null);
+    clearNotices();
     startTransition(async () => {
       const res = await disconnectGoogleCalendarAction();
       if (!res.ok) {
-        setNotice({
+        setActionNotice({
           type: "error",
           text: res.error ?? "Impossible de déconnecter Google Agenda.",
         });
         return;
       }
-      setStatus((prev) => ({
-        ...prev,
-        connected: false,
-        googleEmail: null,
-      }));
-      setNotice({
+      setOptimisticDisconnected(true);
+      setActionNotice({
         type: "success",
         text: "Votre compte Google Agenda a été déconnecté.",
       });

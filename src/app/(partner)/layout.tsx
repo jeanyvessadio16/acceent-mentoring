@@ -53,10 +53,7 @@ export default async function PartnerSpaceLayout({
   return (
     <WorkspaceLayoutShell
       roleLabel="Partenaire"
-      roleBadgeClassName="bg-teal-500/20 text-teal-300 border-teal-500/30"
-      headerTitle="Espace Partenaire"
-      headerSubtitle="Opportunités, Cohortes & Mesure d'impact"
-      headerIcon="handshake"
+      roleBadgeClassName="bg-accent/20 text-accent border-accent/30"
       homeHref={ROUTES.PARTNER.DASHBOARD}
       profileHref={ROUTES.PARTNER.PROFILE}
       navItems={navItems}

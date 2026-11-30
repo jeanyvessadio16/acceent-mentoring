@@ -73,16 +73,16 @@ export function PendingValidationsTable({
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
             <h3 className="text-base font-bold text-foreground">
-              Validations de comptes en attente
+              Comptes à valider
             </h3>
             {items.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-accent/20 text-accent border border-accent/30">
-                {items.length} à traiter
+              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-accent/25 text-accent-foreground">
+                {items.length} en attente
               </span>
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            Validation administrative obligatoire avant activation du profil public
+            Vérifiez les candidatures des nouveaux mentors, experts et partenaires.
           </p>
         </div>
 

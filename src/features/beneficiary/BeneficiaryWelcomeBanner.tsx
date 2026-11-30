@@ -23,11 +23,11 @@ export function BeneficiaryWelcomeBanner({
           <Compass className="h-5 w-5 text-primary" />
         </div>
         <div className="space-y-0.5">
-          <h4 className="text-sm font-bold text-slate-900">
-            Étape recommandée : Complétez votre diagnostic (F04)
+          <h4 className="text-sm font-bold text-foreground">
+            Complétez votre diagnostic en 2 minutes
           </h4>
-          <p className="text-xs text-slate-600 max-w-xl">
-            Précisez votre situation, votre projet et vos compétences cibles pour permettre à notre algorithme de vous recommander les mentors les plus adaptés.
+          <p className="text-xs text-muted-foreground max-w-xl">
+            Indiquez votre projet et vos besoins pour recevoir des suggestions de mentors adaptés.
           </p>
         </div>
       </div>

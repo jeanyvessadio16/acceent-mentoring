@@ -94,10 +94,10 @@ export default async function AdminAnalyticsPage() {
       <div className="border-b border-border pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Mesure d&apos;Impact &amp; Statistiques
+            Statistiques &amp; Impact
           </h1>
           <p className="text-sm text-muted-foreground">
-            Indicateurs complets (F17) pour le pilotage stratégique et les rapports aux bailleurs de fonds.
+            Chiffres clés d&apos;activité, de satisfaction et d&apos;inclusion.
           </p>
         </div>
 

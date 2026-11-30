@@ -351,7 +351,7 @@
 /* Schedule-X Calendar integration */
 .sx-react-calendar-wrapper {
   width: 100%;
-  height: 560px;
+  height: 580px;
   max-height: 75vh;
   border-radius: 1rem;
   overflow: hidden;
@@ -362,4 +362,9 @@
   --sx-color-on-surface: var(--foreground);
   --sx-color-on-background: var(--foreground);
   --sx-border-color: var(--border);
+}
+
+.sx-calendar-compact .sx-react-calendar-wrapper {
+  height: 420px;
+  max-height: 58vh;
 }

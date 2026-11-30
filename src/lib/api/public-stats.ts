@@ -32,9 +32,14 @@ export async function getPublicHomeStats(): Promise<PublicHomeStats> {
   "use cache";
   cacheLife("minutes");
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3500);
+  timer.unref?.();
+
   try {
     const res = await fetch(`${getApiBaseUrlFromEnv()}/dashboards/public-stats`, {
-      signal: AbortSignal.timeout(4000),
+      cache: "no-store",
+      signal: controller.signal,
     });
     if (!res.ok) {
       return EMPTY_PUBLIC_HOME_STATS;
@@ -59,5 +64,7 @@ export async function getPublicHomeStats(): Promise<PublicHomeStats> {
       console.error("Erreur getPublicHomeStats :", err);
     }
     return EMPTY_PUBLIC_HOME_STATS;
+  } finally {
+    clearTimeout(timer);
   }
 }

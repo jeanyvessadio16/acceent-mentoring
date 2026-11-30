@@ -2,7 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarPlus, CheckCircle2, Clock, Loader2, X } from "lucide-react";
+import {
+  CalendarPlus,
+  CheckCircle2,
+  Clock,
+  ImagePlus,
+  Loader2,
+  X,
+} from "lucide-react";
 
 import {
   bookSessionAction,
@@ -10,9 +17,12 @@ import {
   type AvailabilitySlotApiItem,
 } from "@/lib/actions/sessions";
 import { ROUTES } from "@/lib/constants";
+import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
+import { readVisualFileAsDataUrl } from "@/lib/utils/visual-upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SessionsScheduleCalendar } from "./SessionsScheduleCalendar";
 
 interface BookSessionButtonProps {
   mentorId: string;
@@ -78,6 +88,8 @@ export function BookSessionButton({
   const [startTime, setStartTime] = useState("10:00");
   const [endTime, setEndTime] = useState("11:00");
   const [meetingUrl, setMeetingUrl] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -114,6 +126,21 @@ export function BookSessionButton({
   }
 
   const selectedSlot = slots.find((s) => s.id === selectedSlotId) ?? null;
+
+  async function handleVisualFileChange(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const parsed = await readVisualFileAsDataUrl(file);
+    if (!parsed.ok) {
+      setErrorMessage(parsed.error);
+      e.target.value = "";
+      return;
+    }
+    setErrorMessage(null);
+    setImageBase64(parsed.dataUrl);
+  }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -172,6 +199,8 @@ export function BookSessionButton({
         titre: titre.trim(),
         dateDebut: startIso.toISOString(),
         dateFin: endIso.toISOString(),
+        imageUrl: imageBase64 ? undefined : imageUrl.trim() || undefined,
+        imageBase64: imageBase64 || undefined,
         meetingUrl: meetingUrl.trim() || undefined,
         notes: notes.trim() || undefined,
       });
@@ -210,7 +239,7 @@ export function BookSessionButton({
           aria-modal="true"
           aria-labelledby="book-session-title"
         >
-          <div className="bg-white rounded-3xl border border-border shadow-xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
+          <div className="bg-white rounded-3xl border border-border shadow-xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
               <div>
                 <h2
@@ -220,8 +249,7 @@ export function BookSessionButton({
                   Réserver une session avec {mentorName}
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Choisissez un créneau de disponibilité ou proposez une plage
-                  horaire.
+                  Choisissez un créneau disponible dans le calendrier ou proposez un horaire.
                 </p>
               </div>
               <button
@@ -240,37 +268,51 @@ export function BookSessionButton({
                 <span>Chargement des disponibilités du mentor...</span>
               </div>
             ) : slots.length > 0 ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="slot-picker" className="text-xs font-semibold">
-                  Créneaux configurés par le mentor
-                </Label>
-                <select
-                  id="slot-picker"
-                  value={selectedSlotId}
-                  onChange={(e) => handleSelectSlot(e.target.value)}
-                  className="h-9 w-full rounded-xl border border-input bg-white px-3 text-xs"
-                >
-                  <option value="">-- Sélection libre ou choisir un créneau --</option>
-                  {slots.map((slot) => (
-                    <option key={slot.id} value={slot.id}>
-                      {slot.isRecurring && slot.dayOfWeek !== null
-                        ? `${DAY_NAMES[slot.dayOfWeek] ?? "Jour"} : `
-                        : slot.specificDate
-                        ? `${new Date(slot.specificDate).toLocaleDateString(
-                            "fr-FR"
-                          )} : `
-                        : ""}
-                      {slot.startTime} – {slot.endTime}
-                    </option>
-                  ))}
-                </select>
-                {selectedSlot?.isRecurring && selectedSlot.dayOfWeek !== null && (
-                  <p className="text-[11px] text-emerald-700">
-                    Prochain {DAY_NAMES[selectedSlot.dayOfWeek]} proposé
-                    automatiquement (modifiable pour un autre{" "}
-                    {DAY_NAMES[selectedSlot.dayOfWeek]?.toLowerCase()}).
-                  </p>
-                )}
+              <div className="space-y-3">
+                <SessionsScheduleCalendar
+                  sessions={[]}
+                  slots={slots}
+                  viewerRole="beneficiary"
+                  compact
+                  onSelectSlot={(chosenSlot, dateYmd) => {
+                    setSelectedSlotId(chosenSlot.id);
+                    setDate(dateYmd);
+                    setStartTime(chosenSlot.startTime);
+                    setEndTime(chosenSlot.endTime);
+                    setErrorMessage(null);
+                  }}
+                />
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="slot-picker" className="text-xs font-semibold">
+                    Créneaux configurés par le mentor
+                  </Label>
+                  <select
+                    id="slot-picker"
+                    value={selectedSlotId}
+                    onChange={(e) => handleSelectSlot(e.target.value)}
+                    className="h-9 w-full rounded-xl border border-input bg-white px-3 text-xs"
+                  >
+                    <option value="">-- Sélection libre ou choisir un créneau --</option>
+                    {slots.map((slot) => (
+                      <option key={slot.id} value={slot.id}>
+                        {slot.isRecurring && slot.dayOfWeek !== null
+                          ? `${DAY_NAMES[slot.dayOfWeek] ?? "Jour"} : `
+                          : slot.specificDate
+                          ? `${new Date(slot.specificDate).toLocaleDateString(
+                              "fr-FR"
+                            )} : `
+                          : ""}
+                        {slot.startTime} – {slot.endTime}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedSlot?.isRecurring && selectedSlot.dayOfWeek !== null && (
+                    <p className="text-[11px] text-emerald-700">
+                      Prochain {DAY_NAMES[selectedSlot.dayOfWeek]} sélectionné automatiquement (vous pouvez aussi cliquer sur une autre date dans le calendrier).
+                    </p>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-muted-foreground flex items-center gap-2">
@@ -344,6 +386,51 @@ export function BookSessionButton({
                   Laissez vide pour générer automatiquement un lien Google Meet si
                   Google Agenda est connecté.
                 </p>
+              </div>
+
+              <div className="space-y-2 rounded-2xl border border-border/80 bg-slate-50/60 p-3.5">
+                <Label className="text-xs font-semibold flex items-center gap-1.5">
+                  <ImagePlus className="h-3.5 w-3.5 text-primary" />
+                  Visuel de la session (optionnel — JPG, PNG, WEBP max 5 Mo)
+                </Label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <Input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleVisualFileChange}
+                    className="rounded-xl bg-white text-xs"
+                  />
+                  <Input
+                    type="url"
+                    value={imageUrl}
+                    onChange={(e) => {
+                      setImageUrl(e.target.value);
+                      if (e.target.value.trim()) setImageBase64(null);
+                    }}
+                    placeholder="Ou lien d'image https://..."
+                    className="rounded-xl bg-white text-xs"
+                  />
+                </div>
+                {(imageBase64 || sanitizeExternalUrl(imageUrl)) && (
+                  <div className="flex items-center gap-2.5 pt-1">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={imageBase64 || sanitizeExternalUrl(imageUrl)!}
+                      alt="Aperçu du visuel"
+                      className="h-12 w-20 rounded-xl object-cover border border-border"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setImageBase64(null);
+                        setImageUrl("");
+                      }}
+                      className="text-xs text-muted-foreground hover:text-red-600"
+                    >
+                      Retirer
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1.5">
