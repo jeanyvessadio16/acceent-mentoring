@@ -8,6 +8,8 @@ import {
   listMyReportsAction,
   type ReportApiItem,
 } from "@/lib/actions/catalogs";
+import { createReportSchema } from "@/lib/schemas/catalogs";
+import { getFirstZodError } from "@/lib/schemas/common";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 
@@ -57,18 +59,19 @@ export function ReportModalButton({
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    if (!motif.trim()) {
-      setErrorMessage("Merci de préciser le motif de votre signalement.");
+    const parsed = createReportSchema.safeParse({
+      reportedUserId,
+      targetType,
+      targetId,
+      motif,
+    });
+    if (!parsed.success) {
+      setErrorMessage(getFirstZodError(parsed.error));
       return;
     }
 
     startTransition(async () => {
-      const res = await createReportAction({
-        reportedUserId,
-        targetType,
-        targetId,
-        motif: motif.trim(),
-      });
+      const res = await createReportAction(parsed.data);
 
       if (!res.ok) {
         setErrorMessage(

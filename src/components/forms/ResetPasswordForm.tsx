@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import {
   AlertCircle,
   ArrowRight,
@@ -16,44 +15,15 @@ import {
 } from "lucide-react";
 
 import { resetPasswordAction } from "@/lib/actions/auth";
-import { REGEX_PATTERNS } from "@/lib/schemas/auth";
+import {
+  resetPasswordSchema,
+  type ResetPasswordFormData,
+} from "@/lib/schemas/auth";
 import { ROUTES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
-const resetPasswordSchema = z
-  .object({
-    password: z
-      .string()
-      .min(8, "Le mot de passe doit comporter au moins 8 caractères")
-      .regex(
-        REGEX_PATTERNS.PASSWORD_UPPERCASE,
-        "Le mot de passe doit inclure au moins une lettre majuscule"
-      )
-      .regex(
-        REGEX_PATTERNS.PASSWORD_LOWERCASE,
-        "Le mot de passe doit inclure au moins une lettre minuscule"
-      )
-      .regex(
-        REGEX_PATTERNS.PASSWORD_NUMBER,
-        "Le mot de passe doit inclure au moins un chiffre"
-      )
-      .regex(
-        REGEX_PATTERNS.PASSWORD_SPECIAL,
-        "Le mot de passe doit inclure au moins un caractère spécial (!@#$%...)"
-      ),
-    confirmPassword: z
-      .string()
-      .min(1, "La confirmation du mot de passe est obligatoire"),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: "Les mots de passe ne correspondent pas.",
-    path: ["confirmPassword"],
-  });
-
-type ResetPasswordFormData = z.infer<typeof resetPasswordSchema>;
 
 export function ResetPasswordForm({ className }: { className?: string }) {
   const [showPassword, setShowPassword] = useState(false);

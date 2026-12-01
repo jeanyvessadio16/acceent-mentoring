@@ -17,6 +17,11 @@ import {
   type ReportApiItem,
   type ReportStatusValue,
 } from "@/lib/actions/catalogs";
+import {
+  matchingWeightsSchema,
+  updateAdminReportSchema,
+} from "@/lib/schemas/catalogs";
+import { getFirstZodError } from "@/lib/schemas/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -84,12 +89,20 @@ export function AdminModerationClient({
 
   function handleUpdateReport(reportId: string, status: ReportStatusValue) {
     setFeedback(null);
-    const adminNotes = notesMap[reportId]?.trim() || undefined;
-    startTransition(async () => {
-      const res = await updateAdminReportAction(reportId, {
-        status,
-        adminNotes,
+    const parsed = updateAdminReportSchema.safeParse({
+      status,
+      adminNotes: notesMap[reportId],
+    });
+    if (!parsed.success) {
+      setFeedback({
+        type: "error",
+        text: getFirstZodError(parsed.error),
       });
+      return;
+    }
+    const { adminNotes } = parsed.data;
+    startTransition(async () => {
+      const res = await updateAdminReportAction(reportId, parsed.data);
       if (!res.ok) {
         setFeedback({
           type: "error",
@@ -115,25 +128,31 @@ export function AdminModerationClient({
   function handleSaveWeights(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setFeedback(null);
-    if (!isSumValid) {
+
+    const parsed = matchingWeightsSchema.safeParse({
+      expertiseWeight: Number(expertiseWeight),
+      objectiveWeight: Number(objectiveWeight),
+      sectorWeight: Number(sectorWeight),
+      availabilityWeight: Number(availabilityWeight),
+      languageWeight: Number(languageWeight),
+      formatWeight: Number(formatWeight),
+    });
+
+    if (!parsed.success) {
       setFeedback({
         type: "error",
-        text: `La somme des pondérations doit être égale à 1.00 (actuellement ${weightSum.toFixed(
-          2
-        )}).`,
+        text: getFirstZodError(
+          parsed.error,
+          `La somme des pondérations doit être égale à 1.00 (actuellement ${weightSum.toFixed(
+            2
+          )}).`
+        ),
       });
       return;
     }
 
     startTransition(async () => {
-      const res = await updateMatchingWeightsAction({
-        expertiseWeight: Number(expertiseWeight),
-        objectiveWeight: Number(objectiveWeight),
-        sectorWeight: Number(sectorWeight),
-        availabilityWeight: Number(availabilityWeight),
-        languageWeight: Number(languageWeight),
-        formatWeight: Number(formatWeight),
-      });
+      const res = await updateMatchingWeightsAction(parsed.data);
 
       if (!res.ok) {
         setFeedback({

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { apiRequest } from "@/lib/api/server-client";
+import { getFirstZodError } from "@/lib/schemas/common";
+import { diagnosticSchema } from "@/lib/schemas/diagnostic";
 
 export interface DiagnosticFormData {
   situation: string;
@@ -22,7 +24,7 @@ export interface DiagnosticRecommendation {
   mentorProfileId: string;
   nom: string;
   prenom: string;
-  email: string;
+  email?: string;
   photoUrl: string | null;
   fonction: string;
   organisation: string;
@@ -65,15 +67,39 @@ export interface ExistingDiagnosticRecord {
   updatedAt?: string;
 }
 
+interface GetMyDiagnosticApiResponse {
+  isCompleted?: boolean;
+  diagnostic?: ExistingDiagnosticRecord | null;
+}
+
 /**
  * Server Action : Consulter le diagnostic actuel de l'utilisateur via `GET /diagnostic/me` (F04)
  */
 export async function getMyDiagnosticAction(): Promise<ExistingDiagnosticRecord | null> {
-  const res = await apiRequest<ExistingDiagnosticRecord | null>("/diagnostic/me");
-  if (!res.ok || !res.data || !res.data.id) {
+  const res = await apiRequest<
+    GetMyDiagnosticApiResponse | ExistingDiagnosticRecord | null
+  >("/diagnostic/me");
+  if (!res.ok || !res.data) {
     return null;
   }
-  return res.data;
+
+  if ("diagnostic" in res.data) {
+    const wrapped = res.data as GetMyDiagnosticApiResponse;
+    if (!wrapped.diagnostic || !wrapped.diagnostic.id) {
+      return null;
+    }
+    return {
+      ...wrapped.diagnostic,
+      isCompleted:
+        wrapped.isCompleted ?? Boolean(wrapped.diagnostic.isCompleted),
+    };
+  }
+
+  const flat = res.data as ExistingDiagnosticRecord;
+  if (!flat.id) {
+    return null;
+  }
+  return flat;
 }
 
 /**
@@ -83,9 +109,20 @@ export async function getMyDiagnosticAction(): Promise<ExistingDiagnosticRecord 
 export async function submitDiagnosticAction(
   formData: DiagnosticFormData
 ): Promise<DiagnosticActionResult> {
+  const parsed = diagnosticSchema.safeParse(formData);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: getFirstZodError(
+        parsed.error,
+        "Veuillez vérifier les réponses de votre diagnostic."
+      ),
+    };
+  }
+
   const res = await apiRequest<SubmitDiagnosticResponseData>("/diagnostic", {
     method: "POST",
-    body: formData,
+    body: parsed.data,
   });
 
   if (!res.ok || !res.data) {

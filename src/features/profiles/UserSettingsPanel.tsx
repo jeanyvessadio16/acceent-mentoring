@@ -24,6 +24,8 @@ import {
   UserCheck,
 } from "lucide-react";
 import { changePasswordAction, signOutAction } from "@/lib/actions/auth";
+import { changePasswordSchema } from "@/lib/schemas/auth";
+import { getFirstZodError } from "@/lib/schemas/common";
 import {
   deleteMyAccountAction,
   updateAccountPrivacyAction,
@@ -164,13 +166,26 @@ export function UserSettingsPanel({
   const handlePasswordSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setPasswordFeedback(null);
+
+    const parsed = changePasswordSchema.safeParse({
+      newPassword,
+      confirmPassword,
+    });
+    if (!parsed.success) {
+      setPasswordFeedback({
+        type: "error",
+        message: getFirstZodError(
+          parsed.error,
+          "Veuillez vérifier le format du mot de passe saisi."
+        ),
+      });
+      return;
+    }
+
     setIsUpdatingPassword(true);
 
     try {
-      const result = await changePasswordAction({
-        newPassword,
-        confirmPassword,
-      });
+      const result = await changePasswordAction(parsed.data);
 
       if (result.success) {
         setNewPassword("");

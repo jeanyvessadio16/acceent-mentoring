@@ -15,6 +15,8 @@ import {
   respondMentorshipRequestAction,
   type MentorshipRequestApiItem,
 } from "@/lib/actions/mentoring";
+import { getFirstZodError } from "@/lib/schemas/common";
+import { respondMentorshipRequestSchema } from "@/lib/schemas/mentoring";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -74,9 +76,21 @@ export function MentorRequestsClient({
     action: "ACCEPT" | "REJECT" | "CLARIFY"
   ) {
     setFeedback(null);
+    const parsed = respondMentorshipRequestSchema.safeParse({
+      action,
+      responseMessage: responseMap[req.id],
+      programTitle: programTitleMap[req.id],
+    });
+    if (!parsed.success) {
+      setFeedback({
+        type: "error",
+        text: getFirstZodError(parsed.error),
+      });
+      return;
+    }
+
     setActiveId(req.id);
-    const responseMessage = responseMap[req.id]?.trim() || undefined;
-    const programTitle = programTitleMap[req.id]?.trim() || undefined;
+    const { responseMessage, programTitle } = parsed.data;
 
     startTransition(async () => {
       const result = await respondMentorshipRequestAction(req.id, {

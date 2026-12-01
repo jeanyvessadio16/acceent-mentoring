@@ -18,6 +18,13 @@ import {
   submitDiagnosticAction,
   type ExistingDiagnosticRecord,
 } from "@/lib/actions/diagnostic";
+import { getFirstZodError } from "@/lib/schemas/common";
+import {
+  diagnosticSchema,
+  diagnosticStep1Schema,
+  diagnosticStep2Schema,
+  diagnosticStep3Schema,
+} from "@/lib/schemas/diagnostic";
 import { ROUTES } from "@/lib/constants";
 
 interface DiagnosticWizardProps {
@@ -29,7 +36,7 @@ interface RecommendationItem {
   mentorProfileId: string;
   nom: string;
   prenom: string;
-  email: string;
+  email?: string;
   photoUrl: string | null;
   fonction: string;
   organisation: string;
@@ -132,8 +139,12 @@ export function DiagnosticWizard({
   };
 
   const goToStep2 = () => {
-    if (!formData.situation || !formData.niveau) {
-      setErrorMessage("Veuillez sélectionner votre situation actuelle et votre niveau d'expérience.");
+    const check = diagnosticStep1Schema.safeParse({
+      situation: formData.situation,
+      niveau: formData.niveau,
+    });
+    if (!check.success) {
+      setErrorMessage(getFirstZodError(check.error));
       return;
     }
     setErrorMessage(null);
@@ -141,8 +152,12 @@ export function DiagnosticWizard({
   };
 
   const goToStep3 = () => {
-    if (!formData.domaine || !formData.secteur.trim()) {
-      setErrorMessage("Veuillez sélectionner un domaine et préciser votre secteur ou métier.");
+    const check = diagnosticStep2Schema.safeParse({
+      domaine: formData.domaine,
+      secteur: formData.secteur,
+    });
+    if (!check.success) {
+      setErrorMessage(getFirstZodError(check.error));
       return;
     }
     setErrorMessage(null);
@@ -150,12 +165,13 @@ export function DiagnosticWizard({
   };
 
   const goToStep4 = () => {
-    if (!formData.objectifPrincipal.trim()) {
-      setErrorMessage("Veuillez préciser votre objectif prioritaire.");
-      return;
-    }
-    if (formData.competences.length === 0 && formData.besoins.length === 0) {
-      setErrorMessage("Veuillez sélectionner au moins une compétence cible ou un besoin prioritaire.");
+    const check = diagnosticStep3Schema.safeParse({
+      objectifPrincipal: formData.objectifPrincipal,
+      competences: formData.competences,
+      besoins: formData.besoins,
+    });
+    if (!check.success) {
+      setErrorMessage(getFirstZodError(check.error));
       return;
     }
     setErrorMessage(null);
@@ -163,14 +179,9 @@ export function DiagnosticWizard({
   };
 
   const handleSubmit = async () => {
-    if (!formData.objectifPrincipal.trim()) {
-      setErrorMessage("Veuillez préciser votre objectif principal.");
-      setStep(3);
-      return;
-    }
-
-    if (!formData.typeAccompagnement || !formData.disponibilite || !formData.preferenceMentoring) {
-      setErrorMessage("Veuillez choisir votre format d'accompagnement, votre disponibilité et votre canal préféré.");
+    const parsed = diagnosticSchema.safeParse(formData);
+    if (!parsed.success) {
+      setErrorMessage(getFirstZodError(parsed.error));
       return;
     }
 
@@ -178,7 +189,7 @@ export function DiagnosticWizard({
     setIsSubmitting(true);
 
     try {
-      const res = await submitDiagnosticAction(formData);
+      const res = await submitDiagnosticAction(parsed.data);
 
       if (!res.success) {
         setErrorMessage(res.error || "Une erreur est survenue.");

@@ -2,6 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { apiRequest } from "@/lib/api/server-client";
+import { entityIdField, getFirstZodError } from "@/lib/schemas/common";
+import {
+  bookSessionSchema,
+  completeSessionSchema,
+  createSlotSchema,
+  rescheduleSessionSchema,
+  sessionFeedbackSchema,
+  sessionVisualSchema,
+  updateSlotSchema,
+} from "@/lib/schemas/sessions";
 
 export interface AvailabilitySlotApiItem {
   id: string;
@@ -82,7 +92,7 @@ export async function getMentorSlotsAction(mentorId: string): Promise<{
   error?: string;
 }> {
   const res = await apiRequest<AvailabilitySlotApiItem[]>(
-    `/sessions/slots/mentor/${mentorId}`,
+    `/sessions/slots/mentor/${encodeURIComponent(mentorId)}`,
     { auth: false }
   );
   if (!res.ok || !res.data) {
@@ -102,9 +112,17 @@ export async function createSlotAction(payload: {
   specificDate?: string;
   isRecurring?: boolean;
 }): Promise<{ ok: boolean; data?: AvailabilitySlotApiItem; error?: string }> {
+  const parsed = createSlotSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: getFirstZodError(parsed.error, "Créneau invalide."),
+    };
+  }
+
   const res = await apiRequest<AvailabilitySlotApiItem>("/sessions/slots", {
     method: "POST",
-    body: payload,
+    body: parsed.data,
   });
   if (!res.ok || !res.data) {
     return {
@@ -127,11 +145,20 @@ export async function updateSlotAction(
     isActive?: boolean;
   }
 ): Promise<{ ok: boolean; data?: AvailabilitySlotApiItem; error?: string }> {
+  const parsedId = entityIdField("Le créneau").safeParse(slotId);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const parsed = updateSlotSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
   const res = await apiRequest<AvailabilitySlotApiItem>(
-    `/sessions/slots/${slotId}`,
+    `/sessions/slots/${encodeURIComponent(parsedId.data)}`,
     {
       method: "PATCH",
-      body: payload,
+      body: parsed.data,
     }
   );
   if (!res.ok || !res.data) {
@@ -147,9 +174,12 @@ export async function updateSlotAction(
 export async function deleteSlotAction(
   slotId: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/sessions/slots/${slotId}`, {
-    method: "DELETE",
-  });
+  const res = await apiRequest(
+    `/sessions/slots/${encodeURIComponent(slotId)}`,
+    {
+      method: "DELETE",
+    }
+  );
   if (!res.ok) {
     return {
       ok: false,
@@ -213,9 +243,20 @@ export async function bookSessionAction(payload: {
   data?: MentorshipSessionApiItem;
   error?: string;
 }> {
+  const parsed = bookSessionSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: getFirstZodError(
+        parsed.error,
+        "Veuillez vérifier les détails de votre session."
+      ),
+    };
+  }
+
   const res = await apiRequest<MentorshipSessionApiItem>("/sessions", {
     method: "POST",
-    body: payload,
+    body: parsed.data,
   });
 
   if (!res.ok || !res.data) {
@@ -244,11 +285,20 @@ export async function rescheduleSessionAction(
   data?: MentorshipSessionApiItem;
   error?: string;
 }> {
+  const parsedId = entityIdField("La session").safeParse(sessionId);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const parsed = rescheduleSessionSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
   const res = await apiRequest<MentorshipSessionApiItem>(
-    `/sessions/${sessionId}/reschedule`,
+    `/sessions/${encodeURIComponent(parsedId.data)}/reschedule`,
     {
       method: "PATCH",
-      body: payload,
+      body: parsed.data,
     }
   );
 
@@ -266,9 +316,12 @@ export async function rescheduleSessionAction(
 export async function cancelSessionAction(
   sessionId: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/sessions/${sessionId}/cancel`, {
-    method: "PATCH",
-  });
+  const res = await apiRequest(
+    `/sessions/${encodeURIComponent(sessionId)}/cancel`,
+    {
+      method: "PATCH",
+    }
+  );
 
   if (!res.ok) {
     return {
@@ -285,10 +338,22 @@ export async function completeSessionAction(
   sessionId: string,
   notes?: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/sessions/${sessionId}/complete`, {
-    method: "PATCH",
-    body: notes ? { notes } : {},
-  });
+  const parsedId = entityIdField("La session").safeParse(sessionId);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const parsed = completeSessionSchema.safeParse({ notes });
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
+  const res = await apiRequest(
+    `/sessions/${encodeURIComponent(parsedId.data)}/complete`,
+    {
+      method: "PATCH",
+      body: parsed.data.notes ? { notes: parsed.data.notes } : {},
+    }
+  );
 
   if (!res.ok) {
     return {
@@ -308,10 +373,22 @@ export async function submitSessionFeedbackAction(
     rating?: number;
   }
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/sessions/${sessionId}/feedback`, {
-    method: "PATCH",
-    body: payload,
-  });
+  const parsedId = entityIdField("La session").safeParse(sessionId);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const parsed = sessionFeedbackSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
+  const res = await apiRequest(
+    `/sessions/${encodeURIComponent(parsedId.data)}/feedback`,
+    {
+      method: "PATCH",
+      body: parsed.data,
+    }
+  );
 
   if (!res.ok) {
     return {
@@ -335,11 +412,20 @@ export async function updateSessionVisualAction(
   data?: MentorshipSessionApiItem;
   error?: string;
 }> {
+  const parsedId = entityIdField("La session").safeParse(sessionId);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const parsed = sessionVisualSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
   const res = await apiRequest<MentorshipSessionApiItem>(
-    `/sessions/${sessionId}/visual`,
+    `/sessions/${encodeURIComponent(parsedId.data)}/visual`,
     {
       method: "PATCH",
-      body: payload,
+      body: parsed.data,
     }
   );
 

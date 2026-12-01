@@ -8,6 +8,7 @@ import {
   ExternalLink,
   GraduationCap,
   ImagePlus,
+  Link2,
   Loader2,
   Plus,
   Trash2,
@@ -16,8 +17,10 @@ import {
 } from "lucide-react";
 
 import {
+  addMasterclassResourceAction,
   createMasterclassAction,
   deleteMasterclassAction,
+  deleteMasterclassResourceAction,
   listMasterclassRegistrationsAction,
   markMasterclassAttendanceAction,
   updateMasterclassAction,
@@ -25,6 +28,12 @@ import {
   type MasterclassRegistrationApiItem,
   type MasterclassStatusValue,
 } from "@/lib/actions/catalogs";
+import {
+  createMasterclassResourceSchema,
+  createMasterclassSchema,
+  updateMasterclassSchema,
+} from "@/lib/schemas/catalogs";
+import { getFirstZodError } from "@/lib/schemas/common";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { readVisualFileAsDataUrl } from "@/lib/utils/visual-upload";
 import { Button } from "@/components/ui/button";
@@ -60,6 +69,13 @@ export function MasterclassManagerClient({
   const [editImageUrl, setEditImageUrl] = useState("");
   const [editImageBase64, setEditImageBase64] = useState<string | null>(null);
 
+  const [linksEditId, setLinksEditId] = useState<string | null>(null);
+  const [editLienLive, setEditLienLive] = useState("");
+  const [editLienReplay, setEditLienReplay] = useState("");
+  const [resTitle, setResTitle] = useState("");
+  const [resType, setResType] = useState<"DOCUMENT" | "LINK" | "VIDEO">("LINK");
+  const [resUrl, setResUrl] = useState("");
+
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [registrationsMap, setRegistrationsMap] = useState<
     Record<string, MasterclassRegistrationApiItem[]>
@@ -71,39 +87,155 @@ export function MasterclassManagerClient({
   } | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  function handleCreate(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  function handleSaveLinks(mcId: string) {
     setFeedback(null);
-    if (
-      !titre.trim() ||
-      !intervenant.trim() ||
-      !categorie.trim() ||
-      !dateSession ||
-      !description.trim()
-    ) {
+    const rawPayload: { lienLive?: string; lienReplay?: string } = {};
+    if (editLienLive.trim()) rawPayload.lienLive = editLienLive.trim();
+    if (editLienReplay.trim()) rawPayload.lienReplay = editLienReplay.trim();
+
+    const parsed = updateMasterclassSchema.safeParse(rawPayload);
+    if (!parsed.success) {
       setFeedback({
         type: "error",
-        text: "Merci de remplir tous les champs obligatoires.",
+        text: getFirstZodError(parsed.error),
       });
       return;
     }
 
     startTransition(async () => {
-      const res = await createMasterclassAction({
-        titre: titre.trim(),
-        intervenant: intervenant.trim(),
-        categorie: categorie.trim(),
-        description: description.trim(),
-        dateSession: new Date(dateSession).toISOString(),
-        duree: Math.max(15, Number(duree) || 60),
-        imageUrl: imageBase64 ? undefined : imageUrl.trim() || undefined,
-        imageBase64: imageBase64 || undefined,
-        lienLive: lienLive.trim() || undefined,
-        lienReplay: lienReplay.trim() || undefined,
-        maxParticipants: maxParticipants
-          ? Math.max(1, Number(maxParticipants))
-          : undefined,
+      const res = await updateMasterclassAction(mcId, parsed.data);
+      if (!res.ok || !res.data) {
+        setFeedback({
+          type: "error",
+          text: res.error ?? "Impossible de mettre à jour les liens Live/Replay.",
+        });
+        return;
+      }
+      setMasterclasses((prev) =>
+        prev.map((m) =>
+          m.id === mcId
+            ? {
+                ...m,
+                lienLive: res.data!.lienLive,
+                lienReplay: res.data!.lienReplay,
+              }
+            : m
+        )
+      );
+      setFeedback({
+        type: "success",
+        text: "Liens Live / Replay mis à jour.",
       });
+      router.refresh();
+    });
+  }
+
+  function handleAddResource(
+    e: React.FormEvent<HTMLFormElement>,
+    mcId: string
+  ) {
+    e.preventDefault();
+    setFeedback(null);
+    const parsed = createMasterclassResourceSchema.safeParse({
+      titre: resTitle,
+      type: resType,
+      url: resUrl,
+    });
+    if (!parsed.success) {
+      setFeedback({
+        type: "error",
+        text: getFirstZodError(parsed.error),
+      });
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await addMasterclassResourceAction(mcId, parsed.data);
+      if (!res.ok || !res.data) {
+        setFeedback({
+          type: "error",
+          text: res.error ?? "Impossible d'ajouter la ressource pédagogique.",
+        });
+        return;
+      }
+      setMasterclasses((prev) =>
+        prev.map((m) =>
+          m.id === mcId
+            ? { ...m, resources: [...(m.resources ?? []), res.data!] }
+            : m
+        )
+      );
+      setResTitle("");
+      setResUrl("");
+      setFeedback({ type: "success", text: "Ressource pédagogique ajoutée." });
+      router.refresh();
+    });
+  }
+
+  function handleDeleteResource(mcId: string, resourceId: string) {
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await deleteMasterclassResourceAction(mcId, resourceId);
+      if (!res.ok) {
+        setFeedback({
+          type: "error",
+          text: res.error ?? "Impossible de supprimer la ressource.",
+        });
+        return;
+      }
+      setMasterclasses((prev) =>
+        prev.map((m) =>
+          m.id === mcId
+            ? {
+                ...m,
+                resources: (m.resources ?? []).filter(
+                  (r) => r.id !== resourceId
+                ),
+              }
+            : m
+        )
+      );
+      router.refresh();
+    });
+  }
+
+  function handleCreate(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setFeedback(null);
+
+    const parsedDate = dateSession ? new Date(dateSession) : null;
+    if (!parsedDate || Number.isNaN(parsedDate.getTime())) {
+      setFeedback({
+        type: "error",
+        text: "Veuillez sélectionner une date et une heure valides.",
+      });
+      return;
+    }
+
+    const parsed = createMasterclassSchema.safeParse({
+      titre,
+      intervenant,
+      categorie,
+      description,
+      dateSession: parsedDate.toISOString(),
+      duree: Number(duree),
+      imageUrl: imageBase64 ? undefined : imageUrl,
+      imageBase64: imageBase64 || undefined,
+      lienLive,
+      lienReplay,
+      maxParticipants: maxParticipants ? Number(maxParticipants) : undefined,
+    });
+
+    if (!parsed.success) {
+      setFeedback({
+        type: "error",
+        text: getFirstZodError(parsed.error),
+      });
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await createMasterclassAction(parsed.data);
 
       if (!res.ok || !res.data) {
         setFeedback({
@@ -565,6 +697,26 @@ export function MasterclassManagerClient({
                       <ImagePlus className="h-3.5 w-3.5 mr-1" />
                       Visuel
                     </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => {
+                        if (linksEditId === mc.id) {
+                          setLinksEditId(null);
+                        } else {
+                          setLinksEditId(mc.id);
+                          setEditLienLive(mc.lienLive ?? "");
+                          setEditLienReplay(mc.lienReplay ?? "");
+                          setResTitle("");
+                          setResUrl("");
+                        }
+                      }}
+                      className="rounded-full"
+                    >
+                      <Link2 className="h-3.5 w-3.5 mr-1" />
+                      Liens &amp; Ressources ({(mc.resources ?? []).length})
+                    </Button>
                     {safeLive && (
                       <a
                         href={safeLive}
@@ -683,6 +835,144 @@ export function MasterclassManagerClient({
                       >
                         Enregistrer le visuel
                       </Button>
+                    </div>
+                  </div>
+                )}
+
+                {linksEditId === mc.id && (
+                  <div className="pt-3 border-t border-border/70 space-y-4">
+                    <div className="space-y-2">
+                      <Label className="text-xs font-semibold">
+                        Liens de diffusion Live &amp; Replay vidéo (F11)
+                      </Label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <Input
+                          type="url"
+                          value={editLienLive}
+                          onChange={(e) => setEditLienLive(e.target.value)}
+                          placeholder="Lien Live (https://meet.google.com/...)"
+                          className="h-9 rounded-xl text-xs"
+                        />
+                        <Input
+                          type="url"
+                          value={editLienReplay}
+                          onChange={(e) => setEditLienReplay(e.target.value)}
+                          placeholder="Lien Replay (https://youtube.com/...)"
+                          className="h-9 rounded-xl text-xs"
+                        />
+                      </div>
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          size="xs"
+                          disabled={isPending}
+                          onClick={() => handleSaveLinks(mc.id)}
+                          className="rounded-full"
+                        >
+                          Enregistrer les liens Live / Replay
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 pt-2 border-t border-border/50">
+                      <Label className="text-xs font-semibold">
+                        Supports &amp; ressources pédagogiques (
+                        {(mc.resources ?? []).length})
+                      </Label>
+
+                      {(mc.resources ?? []).length === 0 ? (
+                        <p className="text-xs text-muted-foreground">
+                          Aucune ressource attachée pour le moment.
+                        </p>
+                      ) : (
+                        <ul className="space-y-1.5">
+                          {(mc.resources ?? []).map((resItem) => {
+                            const safeResUrl = sanitizeExternalUrl(resItem.url);
+                            return (
+                              <li
+                                key={resItem.id}
+                                className="flex items-center justify-between gap-2 rounded-xl border border-border/70 px-3 py-1.5 text-xs"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
+                                    {resItem.type}
+                                  </span>
+                                  {safeResUrl ? (
+                                    <a
+                                      href={safeResUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="font-medium text-primary hover:underline truncate inline-flex items-center gap-1"
+                                    >
+                                      <span>{resItem.titre}</span>
+                                      <ExternalLink className="h-3 w-3 shrink-0" />
+                                    </a>
+                                  ) : (
+                                    <span className="truncate">
+                                      {resItem.titre}
+                                    </span>
+                                  )}
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() =>
+                                    handleDeleteResource(mc.id, resItem.id)
+                                  }
+                                  aria-label="Supprimer la ressource"
+                                  className="text-muted-foreground hover:text-red-600 shrink-0"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+
+                      <form
+                        onSubmit={(e) => handleAddResource(e, mc.id)}
+                        className="grid grid-cols-1 sm:grid-cols-7 gap-2 pt-1"
+                      >
+                        <Input
+                          value={resTitle}
+                          onChange={(e) => setResTitle(e.target.value)}
+                          placeholder="Titre du support (slides, guide...)"
+                          className="sm:col-span-2 h-9 rounded-xl text-xs"
+                          required
+                        />
+                        <select
+                          aria-label="Type de ressource"
+                          value={resType}
+                          onChange={(e) =>
+                            setResType(
+                              e.target.value as "DOCUMENT" | "LINK" | "VIDEO"
+                            )
+                          }
+                          className="h-9 rounded-xl border border-input bg-white px-2 text-xs"
+                        >
+                          <option value="DOCUMENT">Document</option>
+                          <option value="LINK">Lien</option>
+                          <option value="VIDEO">Vidéo</option>
+                        </select>
+                        <Input
+                          type="url"
+                          value={resUrl}
+                          onChange={(e) => setResUrl(e.target.value)}
+                          placeholder="https://..."
+                          className="sm:col-span-3 h-9 rounded-xl text-xs"
+                          required
+                        />
+                        <Button
+                          type="submit"
+                          size="xs"
+                          disabled={isPending}
+                          className="h-9 rounded-xl"
+                        >
+                          <Plus className="h-3.5 w-3.5 mr-1" />
+                          Ajouter
+                        </Button>
+                      </form>
                     </div>
                   </div>
                 )}

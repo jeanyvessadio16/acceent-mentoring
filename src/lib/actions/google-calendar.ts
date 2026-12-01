@@ -49,15 +49,22 @@ async function resolveGoogleCallbackRedirectUri(): Promise<string> {
 
   try {
     const reqHeaders = await headers();
-    const host =
+    const rawHost =
       reqHeaders.get("x-forwarded-host") ?? reqHeaders.get("host") ?? "";
+    const host = rawHost.split(",")[0]?.trim() ?? "";
+    const rawProto = (reqHeaders.get("x-forwarded-proto") ?? "")
+      .split(",")[0]
+      ?.trim()
+      .toLowerCase();
+    const isSafeHost = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(host);
     const proto =
-      reqHeaders.get("x-forwarded-proto") ??
-      (host.startsWith("localhost") || host.startsWith("127.0.0.1")
+      rawProto === "https" || rawProto === "http"
+        ? rawProto
+        : host.startsWith("localhost") || host.startsWith("127.0.0.1")
         ? "http"
-        : "https");
+        : "https";
 
-    if (host) {
+    if (host && isSafeHost) {
       const origin = `${proto}://${host}`.replace(/\/+$/, "");
       if (origin.includes("localhost:3000") || origin.includes("127.0.0.1:3000")) {
         return `${origin}/api/calendar/callback`;
@@ -152,7 +159,7 @@ export async function syncSingleSessionCalendarAction(
   error?: string;
 }> {
   const res = await apiRequest<MentorshipSessionApiItem>(
-    `/sessions/${sessionId}/sync-calendar`,
+    `/sessions/${encodeURIComponent(sessionId)}/sync-calendar`,
     {
       method: "POST",
     }

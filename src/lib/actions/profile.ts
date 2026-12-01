@@ -14,6 +14,7 @@ import {
 } from "@/lib/schemas/profile";
 import { calculateProfileCompletion } from "@/lib/utils/profile-completion";
 import { validateProfilePhotoBuffer } from "@/lib/utils/avatar-upload";
+import { validateCvPdfBuffer } from "@/lib/utils/cv-upload";
 
 const VALID_PUBLIC_FIELD_SET = new Set<string>(PUBLIC_PROFILE_FIELD_VALUES);
 
@@ -79,6 +80,8 @@ export interface UserFullProfile {
     biographie: string;
     typesMentoring: string;
     linkedinUrl: string | null;
+    cvUrl?: string | null;
+    signedCvUrl?: string | null;
     statutValidation: string;
     isAvailable: boolean;
   } | null;
@@ -145,6 +148,8 @@ interface UsersMeApiResponse {
     biographie?: string | null;
     typesMentoring?: string | null;
     linkedinUrl?: string | null;
+    cvUrl?: string | null;
+    signedCvUrl?: string | null;
     statutValidation?: string | null;
     isAvailable?: boolean | null;
   } | null;
@@ -176,7 +181,19 @@ export async function getCurrentUserProfile(): Promise<UserFullProfile | null> {
 
   const userRecord = res.data;
   const rawProfile = userRecord.profile;
-  const rawMentor = userRecord.mentorProfile;
+  let rawMentor = userRecord.mentorProfile;
+
+  if (rawMentor?.cvUrl && !rawMentor.signedCvUrl) {
+    const mentorMeRes = await apiRequest<{ signedCvUrl?: string | null }>(
+      "/mentors/me"
+    );
+    if (mentorMeRes.ok && mentorMeRes.data) {
+      rawMentor = {
+        ...rawMentor,
+        signedCvUrl: mentorMeRes.data.signedCvUrl ?? null,
+      };
+    }
+  }
 
   const { score, missing } = calculateProfileCompletion({
     prenom: userRecord.prenom,
@@ -241,6 +258,8 @@ export async function getCurrentUserProfile(): Promise<UserFullProfile | null> {
           biographie: rawMentor.biographie || "",
           typesMentoring: rawMentor.typesMentoring || "INDIVIDUEL",
           linkedinUrl: rawMentor.linkedinUrl || null,
+          cvUrl: rawMentor.cvUrl || null,
+          signedCvUrl: rawMentor.signedCvUrl || null,
           statutValidation: rawMentor.statutValidation || "PENDING",
           isAvailable: rawMentor.isAvailable ?? true,
         }
@@ -363,7 +382,20 @@ export async function updateUserFullProfileAction(
     ) {
       mentorPatchRes = await apiRequest("/mentors/apply", {
         method: "POST",
-        body: mentorPayload,
+        body: {
+          ...mentorPayload,
+          anneesExperience: Math.max(1, Number(data.anneesExperience) || 1),
+          expertises: data.mentorExpertises?.length
+            ? data.mentorExpertises
+            : ["Accompagnement"],
+          secteurs: data.mentorSecteurs?.length
+            ? data.mentorSecteurs
+            : ["Général"],
+          publicsAccompagnes: data.mentorPublicsAccompagnes?.length
+            ? data.mentorPublicsAccompagnes
+            : ["Porteurs de projet"],
+          langues: data.langues.length > 0 ? data.langues : ["Français"],
+        },
       });
     }
 
@@ -475,6 +507,92 @@ export async function deleteProfilePhotoAction(): Promise<PhotoUploadResult> {
     success: true,
     photoUrl: null,
     message: res.data?.message || "Photo de profil supprimée.",
+  };
+}
+
+export type MentorCvActionResult = {
+  success: boolean;
+  message: string;
+  cvUrl?: string | null;
+  signedCvUrl?: string | null;
+};
+
+/**
+ * Server Action : Téléverse ou remplace le CV PDF d'un mentor/expert via `POST /mentors/me/cv` (F03)
+ */
+export async function uploadMentorCvAction(
+  formData: FormData
+): Promise<MentorCvActionResult> {
+  const file = formData.get("file");
+  if (!(file instanceof File)) {
+    return {
+      success: false,
+      message: "Aucun fichier PDF sélectionné.",
+    };
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const validation = validateCvPdfBuffer(file.size, bytes);
+  if (!validation.valid) {
+    return {
+      success: false,
+      message: validation.error,
+    };
+  }
+
+  const cvBase64 = `data:application/pdf;base64,${Buffer.from(bytes).toString("base64")}`;
+  const res = await apiRequest<{
+    cvUrl?: string | null;
+    signedCvUrl?: string | null;
+    message?: string;
+  }>("/mentors/me/cv", {
+    method: "POST",
+    body: { cvBase64 },
+  });
+
+  if (!res.ok || !res.data) {
+    return {
+      success: false,
+      message:
+        res.error ||
+        "Impossible de téléverser votre CV. Enregistrez d'abord vos informations de profil mentor.",
+    };
+  }
+
+  revalidateAllProfilePaths();
+  revalidatePath("/admin/validations");
+
+  return {
+    success: true,
+    cvUrl: res.data.cvUrl ?? null,
+    signedCvUrl: res.data.signedCvUrl ?? null,
+    message: res.data.message || "Votre CV PDF a été enregistré avec succès.",
+  };
+}
+
+/**
+ * Server Action : Supprime le CV PDF du mentor/expert via `DELETE /mentors/me/cv` (F03)
+ */
+export async function deleteMentorCvAction(): Promise<MentorCvActionResult> {
+  const res = await apiRequest<{ message?: string }>("/mentors/me/cv", {
+    method: "DELETE",
+  });
+
+  if (!res.ok) {
+    return {
+      success: false,
+      message: res.error || "Impossible de supprimer votre CV.",
+    };
+  }
+
+  revalidateAllProfilePaths();
+  revalidatePath("/admin/validations");
+
+  return {
+    success: true,
+    cvUrl: null,
+    signedCvUrl: null,
+    message: res.data?.message || "Votre CV a été supprimé.",
   };
 }
 

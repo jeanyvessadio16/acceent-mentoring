@@ -270,7 +270,20 @@ export function AdminUsersTable({
     });
   };
 
-  // Export CSV
+  // Export CSV sécurisé contre l'injection de formules tableur
+  const escapeCsvCell = (raw: string | number | null | undefined): string => {
+    const str = raw == null ? "" : String(raw);
+    const trimmed = str.trimStart();
+    const safeFormula =
+      trimmed.startsWith("=") ||
+      trimmed.startsWith("+") ||
+      trimmed.startsWith("-") ||
+      trimmed.startsWith("@")
+        ? `'${str}`
+        : str;
+    return `"${safeFormula.replace(/"/g, '""')}"`;
+  };
+
   const handleExportCSV = () => {
     const headers = [
       "ID",
@@ -289,19 +302,19 @@ export function AdminUsersTable({
     ];
 
     const rows = filteredUsers.map((u) => [
-      u.id,
-      `"${(u.prenom || "").replace(/"/g, '""')}"`,
-      `"${(u.nom || "").replace(/"/g, '""')}"`,
-      `"${u.email}"`,
-      `"${u.telephone || ""}"`,
-      u.role,
-      u.statutCompte,
-      u.age ?? "",
-      u.sexe || "",
-      u.milieuResidence || "",
-      u.situationHandicap ? "Oui" : "Non",
-      `"${u.pays || ""}"`,
-      u.createdAt ? new Date(u.createdAt).toISOString() : "",
+      escapeCsvCell(u.id),
+      escapeCsvCell(u.prenom),
+      escapeCsvCell(u.nom),
+      escapeCsvCell(u.email),
+      escapeCsvCell(u.telephone),
+      escapeCsvCell(u.role),
+      escapeCsvCell(u.statutCompte),
+      escapeCsvCell(u.age ?? ""),
+      escapeCsvCell(u.sexe || ""),
+      escapeCsvCell(u.milieuResidence || ""),
+      escapeCsvCell(u.situationHandicap ? "Oui" : "Non"),
+      escapeCsvCell(u.pays),
+      escapeCsvCell(u.createdAt ? new Date(u.createdAt).toISOString() : ""),
     ]);
 
     const csvContent =

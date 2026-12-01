@@ -9,6 +9,7 @@ import {
   forgotPasswordSchema,
   registerSchema,
   changePasswordSchema,
+  strongPasswordSchema,
 } from "@/lib/schemas/auth";
 import { ROUTES } from "@/lib/constants";
 import { validateCvPdfBuffer } from "@/lib/utils/cv-upload";
@@ -313,9 +314,19 @@ export async function resetPasswordAction(
   newPassword: string,
   recoveryAccessToken?: string | null
 ): Promise<AuthActionResult> {
+  const parsedPassword = strongPasswordSchema.safeParse(newPassword);
+  if (!parsedPassword.success) {
+    return {
+      success: false,
+      error:
+        parsedPassword.error.issues[0]?.message ||
+        "Veuillez vérifier le format du mot de passe saisi.",
+    };
+  }
+
   const res = await apiRequest<{ message?: string }>("/auth/reset-password", {
     method: "POST",
-    body: { newPassword },
+    body: { newPassword: parsedPassword.data },
     tokenOverride: recoveryAccessToken || undefined,
   });
 

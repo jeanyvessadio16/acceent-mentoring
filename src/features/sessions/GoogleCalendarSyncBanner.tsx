@@ -102,15 +102,19 @@ export function GoogleCalendarSyncBanner({
   const notice = actionNotice ?? (flashDismissed ? null : flashNotice);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    if (!params.has("calendar") && !params.has("synced")) return;
-
-    params.delete("calendar");
-    params.delete("synced");
-    const qs = params.toString();
-    const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
-    window.history.replaceState(null, "", cleanUrl);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("calendar") || params.has("synced")) {
+        params.delete("calendar");
+        params.delete("synced");
+        const qs = params.toString();
+        const cleanUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+        window.history.replaceState(null, "", cleanUrl);
+      }
+    }
+    return () => {
+      cachedCalendarFlash = null;
+    };
   }, []);
 
   function clearNotices() {

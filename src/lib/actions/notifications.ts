@@ -48,7 +48,7 @@ export async function listNotificationsAction(unreadOnly = false): Promise<{
 export async function markNotificationReadAction(
   id: string
 ): Promise<{ ok: boolean }> {
-  const res = await apiRequest(`/notifications/${id}/read`, {
+  const res = await apiRequest(`/notifications/${encodeURIComponent(id)}/read`, {
     method: "PATCH",
   });
   return { ok: res.ok };
@@ -66,7 +66,7 @@ export async function markAllNotificationsReadAction(): Promise<{
 export async function deleteNotificationAction(
   id: string
 ): Promise<{ ok: boolean }> {
-  const res = await apiRequest(`/notifications/${id}`, {
+  const res = await apiRequest(`/notifications/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
   return { ok: res.ok };

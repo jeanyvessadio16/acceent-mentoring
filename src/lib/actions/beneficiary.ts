@@ -125,6 +125,8 @@ interface BeneficiaryDashboardApiResponse {
     titre: string;
     dateDebut: string;
     dateFin: string;
+    imageUrl?: string | null;
+    notes?: string | null;
     meetingUrl: string | null;
     status: string;
     mentor?: {
@@ -256,6 +258,8 @@ export async function getBeneficiaryDashboardAction(): Promise<BeneficiaryDashbo
       : "Mentor",
     dateDebut: s.dateDebut,
     dateFin: s.dateFin,
+    imageUrl: sanitizeExternalUrl(s.imageUrl),
+    notes: s.notes ?? null,
     meetingUrl: sanitizeExternalUrl(s.meetingUrl),
     status: s.status,
   }));
@@ -382,9 +386,12 @@ export async function getMentorDetailByIdAction(
     return null;
   }
 
-  const res = await apiRequest<MentorApiRow>(`/mentors/${id}`, {
-    auth: false,
-  });
+  const res = await apiRequest<MentorApiRow>(
+    `/mentors/${encodeURIComponent(id)}`,
+    {
+      auth: false,
+    }
+  );
 
   if (!res.ok || !res.data) {
     return null;

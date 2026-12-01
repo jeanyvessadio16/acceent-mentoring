@@ -16,6 +16,8 @@ import {
   getMentorSlotsAction,
   type AvailabilitySlotApiItem,
 } from "@/lib/actions/sessions";
+import { getFirstZodError } from "@/lib/schemas/common";
+import { bookSessionSchema } from "@/lib/schemas/sessions";
 import { ROUTES } from "@/lib/constants";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { readVisualFileAsDataUrl } from "@/lib/utils/visual-upload";
@@ -191,19 +193,26 @@ export function BookSessionButton({
       return;
     }
 
+    const parsed = bookSessionSchema.safeParse({
+      mentorId,
+      programId: programId || undefined,
+      slotId: selectedSlotId || undefined,
+      titre,
+      dateDebut: startIso.toISOString(),
+      dateFin: endIso.toISOString(),
+      imageUrl: imageBase64 ? undefined : imageUrl,
+      imageBase64: imageBase64 || undefined,
+      meetingUrl,
+      notes,
+    });
+
+    if (!parsed.success) {
+      setErrorMessage(getFirstZodError(parsed.error));
+      return;
+    }
+
     startTransition(async () => {
-      const result = await bookSessionAction({
-        mentorId,
-        programId: programId || undefined,
-        slotId: selectedSlotId || undefined,
-        titre: titre.trim(),
-        dateDebut: startIso.toISOString(),
-        dateFin: endIso.toISOString(),
-        imageUrl: imageBase64 ? undefined : imageUrl.trim() || undefined,
-        imageBase64: imageBase64 || undefined,
-        meetingUrl: meetingUrl.trim() || undefined,
-        notes: notes.trim() || undefined,
-      });
+      const result = await bookSessionAction(parsed.data);
 
       if (!result.ok) {
         setErrorMessage(

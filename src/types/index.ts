@@ -224,6 +224,9 @@ export interface AdminDashboardStats {
   totalOpportunitiesCount?: number;
   activeOpportunitiesCount?: number;
   employmentStageOpportunitiesCount?: number;
+  trainingOpportunitiesCount?: number;
+  enterprisesCount?: number;
+  activePartnersCount?: number;
   pendingReportsCount?: number;
   demographics: {
     femalePercentage: number;
@@ -325,6 +328,8 @@ export interface BeneficiaryDashboardData {
     mentorName: string;
     dateDebut: string;
     dateFin: string;
+    imageUrl?: string | null;
+    notes?: string | null;
     meetingUrl?: string | null;
     status: string;
   }>;

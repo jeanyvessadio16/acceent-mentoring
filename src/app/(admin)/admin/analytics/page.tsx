@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import {
   Award,
   Briefcase,
+  Building2,
   CheckCircle2,
   Compass,
   GraduationCap,
@@ -75,8 +76,11 @@ export default async function AdminAnalyticsPage() {
     },
     {
       label: "Formations & Masterclasses",
-      value: (stats.masterclassesCount ?? 0).toLocaleString("fr-FR"),
-      detail: `${stats.masterclassRegistrationsCount ?? 0} inscription(s) enregistrée(s)`,
+      value: (
+        (stats.masterclassesCount ?? 0) +
+        (stats.trainingOpportunitiesCount ?? 0)
+      ).toLocaleString("fr-FR"),
+      detail: `${stats.masterclassesCount ?? 0} masterclass(es) · ${stats.trainingOpportunitiesCount ?? 0} formation(s) · ${stats.masterclassRegistrationsCount ?? 0} inscrit(s)`,
       icon: GraduationCap,
       cls: "text-secondary bg-secondary/10",
     },
@@ -86,6 +90,17 @@ export default async function AdminAnalyticsPage() {
       detail: `${stats.activeOpportunitiesCount ?? 0} active(s) · ${stats.employmentStageOpportunitiesCount ?? 0} emploi/stage`,
       icon: Briefcase,
       cls: "text-purple-700 bg-purple-100",
+    },
+    {
+      label: "Entreprises & Partenaires",
+      value: (
+        stats.enterprisesCount ??
+        stats.totalPartners ??
+        0
+      ).toLocaleString("fr-FR"),
+      detail: `${stats.activePartnersCount ?? stats.totalPartners ?? 0} compte(s) partenaire(s) actif(s)`,
+      icon: Building2,
+      cls: "text-indigo-700 bg-indigo-100",
     },
   ];
 

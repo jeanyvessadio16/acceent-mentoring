@@ -219,4 +219,23 @@ describe("api/server-client", () => {
     await expect(apiRequest("/auth/me")).rejects.toBe(nextInternalError);
     expect(mockIsJwtExpired).toHaveBeenCalledTimes(1);
   });
+
+  it("bloque toute tentative de traversée de chemin (..) ou d'injection de query/protocole dans path", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    for (const unsafePath of [
+      "/masterclasses/../users/me",
+      "/masterclasses/%2e%2e/users/me",
+      "/notifications/123?admin=true",
+      "https://evil.example.com/steal",
+      "/sessions\\admin",
+    ]) {
+      const res = await apiRequest(unsafePath, { auth: false });
+      expect(res.ok).toBe(false);
+      expect(res.status).toBe(400);
+    }
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

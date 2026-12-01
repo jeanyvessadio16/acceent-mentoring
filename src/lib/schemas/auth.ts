@@ -210,15 +210,18 @@ export const forgotPasswordSchema = z.object({
 
 export type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>;
 
+export const strongPasswordSchema = z
+  .string({ message: 'Le mot de passe est obligatoire' })
+  .min(8, 'Le mot de passe doit comporter au moins 8 caractères')
+  .max(128, 'Le mot de passe ne doit pas dépasser 128 caractères')
+  .regex(REGEX_PATTERNS.PASSWORD_UPPERCASE, 'Le mot de passe doit inclure au moins une lettre majuscule')
+  .regex(REGEX_PATTERNS.PASSWORD_LOWERCASE, 'Le mot de passe doit inclure au moins une lettre minuscule')
+  .regex(REGEX_PATTERNS.PASSWORD_NUMBER, 'Le mot de passe doit inclure au moins un chiffre')
+  .regex(REGEX_PATTERNS.PASSWORD_SPECIAL, 'Le mot de passe doit inclure au moins un caractère spécial (!@#$%...)');
+
 export const changePasswordSchema = z
   .object({
-    newPassword: z
-      .string()
-      .min(8, 'Le mot de passe doit comporter au moins 8 caractères')
-      .regex(REGEX_PATTERNS.PASSWORD_UPPERCASE, 'Le mot de passe doit inclure au moins une lettre majuscule')
-      .regex(REGEX_PATTERNS.PASSWORD_LOWERCASE, 'Le mot de passe doit inclure au moins une lettre minuscule')
-      .regex(REGEX_PATTERNS.PASSWORD_NUMBER, 'Le mot de passe doit inclure au moins un chiffre')
-      .regex(REGEX_PATTERNS.PASSWORD_SPECIAL, 'Le mot de passe doit inclure au moins un caractère spécial (!@#$%...)'),
+    newPassword: strongPasswordSchema,
     confirmPassword: z
       .string()
       .min(1, 'La confirmation du mot de passe est obligatoire'),
@@ -229,3 +232,17 @@ export const changePasswordSchema = z
   });
 
 export type ChangePasswordFormData = z.infer<typeof changePasswordSchema>;
+
+export const resetPasswordSchema = z
+  .object({
+    password: strongPasswordSchema,
+    confirmPassword: z
+      .string()
+      .min(1, 'La confirmation du mot de passe est obligatoire'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Les mots de passe ne correspondent pas.',
+    path: ['confirmPassword'],
+  });
+
+export type ResetPasswordFormData = z.infer<typeof resetPasswordSchema>;

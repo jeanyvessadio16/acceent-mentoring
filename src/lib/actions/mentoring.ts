@@ -2,6 +2,20 @@
 
 import { revalidatePath } from "next/cache";
 import { apiRequest } from "@/lib/api/server-client";
+import { entityIdField, getFirstZodError } from "@/lib/schemas/common";
+import {
+  createGoalSchema,
+  createMentorshipRequestSchema,
+  createProgramCommentSchema,
+  createResourceSchema,
+  createTaskSchema,
+  matchingFilterSchema,
+  mentorSearchFilterSchema,
+  respondMentorshipRequestSchema,
+  updateGoalSchema,
+  updateProgramSchema,
+  updateTaskSchema,
+} from "@/lib/schemas/mentoring";
 
 export interface MentorSearchFilter {
   search?: string;
@@ -22,6 +36,9 @@ export interface MentorSearchUserRef {
   nom: string;
   prenom: string;
   pays: string | null;
+  profile?: {
+    ville?: string | null;
+  } | null;
 }
 
 export interface MentorSearchResultItem {
@@ -44,6 +61,7 @@ export interface MentorSearchResultItem {
   nom?: string;
   prenom?: string;
   pays?: string;
+  ville?: string | null;
 }
 
 export interface PaginatedMeta {
@@ -126,6 +144,22 @@ export interface MentorshipResourceApiItem {
   createdAt: string;
 }
 
+export interface MentorshipCommentApiItem {
+  id: string;
+  programId: string;
+  goalId: string | null;
+  taskId: string | null;
+  authorId: string;
+  content: string;
+  createdAt: string;
+  author?: {
+    id: string;
+    nom: string;
+    prenom: string;
+    role: string;
+  } | null;
+}
+
 export interface MentorshipProgramSessionSummary {
   id: string;
   titre: string;
@@ -153,6 +187,7 @@ export interface MentorshipProgramApiItem {
     goals: number;
     tasks: number;
     resources: number;
+    comments?: number;
     sessions: number;
   };
 }
@@ -161,6 +196,7 @@ export interface MentorshipProgramDetailApiItem extends MentorshipProgramApiItem
   goals: MentorshipGoalApiItem[];
   tasks: MentorshipTaskApiItem[];
   resources: MentorshipResourceApiItem[];
+  comments?: MentorshipCommentApiItem[];
   sessions: MentorshipProgramSessionSummary[];
 }
 
@@ -169,7 +205,7 @@ export interface MatchingRecommendationApiItem {
   mentorProfileId: string;
   nom: string;
   prenom: string;
-  email: string;
+  email?: string;
   photoUrl: string | null;
   fonction: string;
   organisation: string;
@@ -192,6 +228,17 @@ export async function getMatchingRecommendationsAction(filter?: {
   data: MatchingRecommendationApiItem[];
   error?: string;
 }> {
+  if (filter) {
+    const parsed = matchingFilterSchema.safeParse(filter);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        data: [],
+        error: getFirstZodError(parsed.error, "Filtres invalides."),
+      };
+    }
+  }
+
   const res = await apiRequest<MatchingRecommendationApiItem[]>(
     "/matching/recommendations",
     {
@@ -248,6 +295,16 @@ export async function searchMentorsApiAction(filter: MentorSearchFilter): Promis
   meta: PaginatedMeta;
   error?: string;
 }> {
+  const parsed = mentorSearchFilterSchema.safeParse(filter);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      data: [],
+      meta: { total: 0, page: 1, limit: 24, totalPages: 1 },
+      error: getFirstZodError(parsed.error, "Critères de recherche invalides."),
+    };
+  }
+
   const res = await apiRequest<{
     data: MentorSearchResultItem[];
     meta: PaginatedMeta;
@@ -294,9 +351,20 @@ export async function createMentorshipRequestAction(
   data?: MentorshipRequestApiItem;
   error?: string;
 }> {
+  const parsed = createMentorshipRequestSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: getFirstZodError(
+        parsed.error,
+        "Veuillez vérifier les informations de votre demande."
+      ),
+    };
+  }
+
   const res = await apiRequest<MentorshipRequestApiItem>("/mentoring/requests", {
     method: "POST",
-    body: input,
+    body: parsed.data,
   });
 
   if (!res.ok || !res.data) {
@@ -360,10 +428,22 @@ export async function respondMentorshipRequestAction(
     programDescription?: string;
   }
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/mentoring/requests/${requestId}/respond`, {
-    method: "PATCH",
-    body: payload,
-  });
+  const parsedId = entityIdField("La demande").safeParse(requestId);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const parsed = respondMentorshipRequestSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
+  const res = await apiRequest(
+    `/mentoring/requests/${encodeURIComponent(parsedId.data)}/respond`,
+    {
+      method: "PATCH",
+      body: parsed.data,
+    }
+  );
 
   if (!res.ok) {
     return {
@@ -384,9 +464,16 @@ export async function respondMentorshipRequestAction(
 export async function cancelMentorshipRequestAction(
   requestId: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/mentoring/requests/${requestId}/cancel`, {
-    method: "PATCH",
-  });
+  const parsedId = entityIdField("La demande").safeParse(requestId);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const res = await apiRequest(
+    `/mentoring/requests/${encodeURIComponent(parsedId.data)}/cancel`,
+    {
+      method: "PATCH",
+    }
+  );
 
   if (!res.ok) {
     return {
@@ -436,8 +523,12 @@ export async function getMentorshipProgramDetailAction(
   data: MentorshipProgramDetailApiItem | null;
   error?: string;
 }> {
+  const parsedId = entityIdField("Le parcours").safeParse(programId);
+  if (!parsedId.success) {
+    return { ok: false, data: null, error: getFirstZodError(parsedId.error) };
+  }
   const res = await apiRequest<MentorshipProgramDetailApiItem>(
-    `/mentoring/programs/${programId}`
+    `/mentoring/programs/${encodeURIComponent(parsedId.data)}`
   );
 
   if (!res.ok || !res.data) {
@@ -460,10 +551,22 @@ export async function updateMentorshipProgramAction(
     endDate?: string;
   }
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/mentoring/programs/${programId}`, {
-    method: "PATCH",
-    body: payload,
-  });
+  const parsedId = entityIdField("Le parcours").safeParse(programId);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const parsed = updateProgramSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
+  const res = await apiRequest(
+    `/mentoring/programs/${encodeURIComponent(parsedId.data)}`,
+    {
+      method: "PATCH",
+      body: parsed.data,
+    }
+  );
 
   if (!res.ok) {
     return {
@@ -486,10 +589,22 @@ export async function createProgramGoalAction(
     echeance?: string;
   }
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/mentoring/programs/${programId}/goals`, {
-    method: "POST",
-    body: payload,
-  });
+  const parsedId = entityIdField("Le parcours").safeParse(programId);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const parsed = createGoalSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
+  const res = await apiRequest(
+    `/mentoring/programs/${encodeURIComponent(parsedId.data)}/goals`,
+    {
+      method: "POST",
+      body: parsed.data,
+    }
+  );
 
   if (!res.ok) {
     return {
@@ -514,11 +629,26 @@ export async function updateProgramGoalAction(
     isCompleted?: boolean;
   }
 ): Promise<{ ok: boolean; error?: string }> {
+  const parsedProgramId = entityIdField("Le parcours").safeParse(programId);
+  if (!parsedProgramId.success) {
+    return { ok: false, error: getFirstZodError(parsedProgramId.error) };
+  }
+  const parsedGoalId = entityIdField("L'objectif").safeParse(goalId);
+  if (!parsedGoalId.success) {
+    return { ok: false, error: getFirstZodError(parsedGoalId.error) };
+  }
+  const parsed = updateGoalSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
   const res = await apiRequest(
-    `/mentoring/programs/${programId}/goals/${goalId}`,
+    `/mentoring/programs/${encodeURIComponent(
+      parsedProgramId.data
+    )}/goals/${encodeURIComponent(parsedGoalId.data)}`,
     {
       method: "PATCH",
-      body: payload,
+      body: parsed.data,
     }
   );
 
@@ -539,7 +669,7 @@ export async function deleteProgramGoalAction(
   goalId: string
 ): Promise<{ ok: boolean; error?: string }> {
   const res = await apiRequest(
-    `/mentoring/programs/${programId}/goals/${goalId}`,
+    `/mentoring/programs/${encodeURIComponent(programId)}/goals/${encodeURIComponent(goalId)}`,
     {
       method: "DELETE",
     }
@@ -566,10 +696,22 @@ export async function createProgramTaskAction(
     echeance?: string;
   }
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/mentoring/programs/${programId}/tasks`, {
-    method: "POST",
-    body: payload,
-  });
+  const parsedId = entityIdField("Le parcours").safeParse(programId);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const parsed = createTaskSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
+  const res = await apiRequest(
+    `/mentoring/programs/${encodeURIComponent(parsedId.data)}/tasks`,
+    {
+      method: "POST",
+      body: parsed.data,
+    }
+  );
 
   if (!res.ok) {
     return {
@@ -594,11 +736,26 @@ export async function updateProgramTaskAction(
     status?: "PENDING" | "IN_PROGRESS" | "COMPLETED";
   }
 ): Promise<{ ok: boolean; error?: string }> {
+  const parsedProgramId = entityIdField("Le parcours").safeParse(programId);
+  if (!parsedProgramId.success) {
+    return { ok: false, error: getFirstZodError(parsedProgramId.error) };
+  }
+  const parsedTaskId = entityIdField("La tâche").safeParse(taskId);
+  if (!parsedTaskId.success) {
+    return { ok: false, error: getFirstZodError(parsedTaskId.error) };
+  }
+  const parsed = updateTaskSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
   const res = await apiRequest(
-    `/mentoring/programs/${programId}/tasks/${taskId}`,
+    `/mentoring/programs/${encodeURIComponent(
+      parsedProgramId.data
+    )}/tasks/${encodeURIComponent(parsedTaskId.data)}`,
     {
       method: "PATCH",
-      body: payload,
+      body: parsed.data,
     }
   );
 
@@ -619,7 +776,7 @@ export async function deleteProgramTaskAction(
   taskId: string
 ): Promise<{ ok: boolean; error?: string }> {
   const res = await apiRequest(
-    `/mentoring/programs/${programId}/tasks/${taskId}`,
+    `/mentoring/programs/${encodeURIComponent(programId)}/tasks/${encodeURIComponent(taskId)}`,
     {
       method: "DELETE",
     }
@@ -645,10 +802,22 @@ export async function createProgramResourceAction(
     url: string;
   }
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/mentoring/programs/${programId}/resources`, {
-    method: "POST",
-    body: payload,
-  });
+  const parsedId = entityIdField("Le parcours").safeParse(programId);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const parsed = createResourceSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
+  const res = await apiRequest(
+    `/mentoring/programs/${encodeURIComponent(parsedId.data)}/resources`,
+    {
+      method: "POST",
+      body: parsed.data,
+    }
+  );
 
   if (!res.ok) {
     return {
@@ -667,7 +836,7 @@ export async function deleteProgramResourceAction(
   resourceId: string
 ): Promise<{ ok: boolean; error?: string }> {
   const res = await apiRequest(
-    `/mentoring/programs/${programId}/resources/${resourceId}`,
+    `/mentoring/programs/${encodeURIComponent(programId)}/resources/${encodeURIComponent(resourceId)}`,
     {
       method: "DELETE",
     }
@@ -677,6 +846,70 @@ export async function deleteProgramResourceAction(
     return {
       ok: false,
       error: res.error ?? "Impossible de supprimer cette ressource.",
+    };
+  }
+
+  revalidatePath("/beneficiary/parcours");
+  revalidatePath("/mentor/parcours");
+  return { ok: true };
+}
+
+export async function createProgramCommentAction(
+  programId: string,
+  payload: {
+    content: string;
+    goalId?: string;
+    taskId?: string;
+  }
+): Promise<{
+  ok: boolean;
+  data?: MentorshipCommentApiItem;
+  error?: string;
+}> {
+  const parsedId = entityIdField("Le parcours").safeParse(programId);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const parsed = createProgramCommentSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
+  const res = await apiRequest<MentorshipCommentApiItem>(
+    `/mentoring/programs/${encodeURIComponent(parsedId.data)}/comments`,
+    {
+      method: "POST",
+      body: parsed.data,
+    }
+  );
+
+  if (!res.ok || !res.data) {
+    return {
+      ok: false,
+      error: res.error ?? "Impossible d'envoyer ce commentaire.",
+    };
+  }
+
+  revalidatePath("/beneficiary/parcours");
+  revalidatePath("/mentor/parcours");
+  return { ok: true, data: res.data };
+}
+
+export async function deleteProgramCommentAction(
+  programId: string,
+  commentId: string
+): Promise<{ ok: boolean; error?: string }> {
+  const res = await apiRequest(
+    `/mentoring/programs/${encodeURIComponent(programId)}/comments/${encodeURIComponent(commentId)}`,
+    {
+      method: "DELETE",
+    }
+  );
+
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: res.error ?? "Impossible de supprimer ce commentaire.",
     };
   }
 

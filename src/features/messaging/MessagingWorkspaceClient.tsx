@@ -21,6 +21,8 @@ import {
   type ConversationApiItem,
   type UploadedAttachmentPayload,
 } from "@/lib/actions/messaging";
+import { getFirstZodError } from "@/lib/schemas/common";
+import { sendMessageSchema } from "@/lib/schemas/messaging";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { ReportModalButton } from "@/features/moderation/ReportModalButton";
 import { Button } from "@/components/ui/button";
@@ -132,13 +134,25 @@ export function MessagingWorkspaceClient({
 
     const finalContent = trimmedContent || "Pièce jointe partagée";
     const attachmentsToSend = [...pendingAttachments];
+
+    const parsed = sendMessageSchema.safeParse({
+      conversationId: selectedId,
+      content: finalContent,
+      attachments:
+        attachmentsToSend.length > 0 ? attachmentsToSend : undefined,
+    });
+    if (!parsed.success) {
+      setErrorMessage(getFirstZodError(parsed.error));
+      return;
+    }
+
     setErrorMessage(null);
 
     startTransition(async () => {
       const res = await sendConversationMessageAction(
-        selectedId,
-        finalContent,
-        attachmentsToSend
+        parsed.data.conversationId,
+        parsed.data.content,
+        parsed.data.attachments
       );
       if (!res.ok || !res.data) {
         setErrorMessage(res.error ?? "Impossible d'envoyer ce message.");

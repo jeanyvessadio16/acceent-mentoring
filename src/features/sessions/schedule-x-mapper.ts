@@ -55,6 +55,12 @@ export interface CalendarMasterclassInput {
   lienReplay?: string | null;
   statut: string;
   maxParticipants?: number | null;
+  resources?: Array<{
+    id: string;
+    titre: string;
+    type: string;
+    url: string;
+  }>;
 }
 
 export const SESSION_CALENDARS: Record<SessionCalendarId, CalendarType> = {

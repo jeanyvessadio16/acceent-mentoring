@@ -7,7 +7,17 @@ import {
   getApiBaseUrlFromEnv,
 } from "@/lib/auth/token-utils";
 
-const SAFE_HOST_PATTERN = /^[a-zA-Z0-9.-]+(:\d+)?$/;
+function resolveTrustedSiteOrigin(requestOrigin: string): string {
+  const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configuredSiteUrl) {
+    try {
+      return new URL(configuredSiteUrl).origin;
+    } catch {
+      // Repli sur l'origine de la requête si la variable est mal formée
+    }
+  }
+  return requestOrigin;
+}
 
 function sanitizeRedirectPath(rawPath: string | null): string {
   if (!rawPath) return "/";
@@ -34,6 +44,7 @@ interface VerifyOtpResponse {
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
+  const trustedOrigin = resolveTrustedSiteOrigin(origin);
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") || "signup";
   const explicitNext = searchParams.get("next");
@@ -55,13 +66,7 @@ export async function GET(request: Request) {
             data?.dashboardUrl ||
             "/"
         );
-        const forwardedHost = request.headers.get("x-forwarded-host")?.trim();
-        const isLocalEnv = process.env.NODE_ENV === "development";
-        const redirectTarget = isLocalEnv
-          ? `${origin}${next}`
-          : forwardedHost && SAFE_HOST_PATTERN.test(forwardedHost)
-          ? `https://${forwardedHost}${next}`
-          : `${origin}${next}`;
+        const redirectTarget = `${trustedOrigin}${next}`;
 
         const response = NextResponse.redirect(redirectTarget);
         const isProd = process.env.NODE_ENV === "production";
@@ -95,5 +100,5 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.redirect(`${origin}/login?error=auth-callback-error`);
+  return NextResponse.redirect(`${trustedOrigin}/login?error=auth-callback-error`);
 }

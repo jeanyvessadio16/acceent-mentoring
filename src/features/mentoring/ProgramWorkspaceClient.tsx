@@ -21,9 +21,11 @@ import {
 
 import {
   cancelMentorshipRequestAction,
+  createProgramCommentAction,
   createProgramGoalAction,
   createProgramResourceAction,
   createProgramTaskAction,
+  deleteProgramCommentAction,
   deleteProgramGoalAction,
   deleteProgramResourceAction,
   deleteProgramTaskAction,
@@ -35,6 +37,13 @@ import {
   type MentorshipProgramDetailApiItem,
   type MentorshipRequestApiItem,
 } from "@/lib/actions/mentoring";
+import { getFirstZodError } from "@/lib/schemas/common";
+import {
+  createGoalSchema,
+  createProgramCommentSchema,
+  createResourceSchema,
+  createTaskSchema,
+} from "@/lib/schemas/mentoring";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { BookSessionButton } from "@/features/sessions/BookSessionButton";
 import { Button } from "@/components/ui/button";
@@ -95,12 +104,64 @@ export function ProgramWorkspaceClient({
   const [resourceType, setResourceType] = useState<
     "DOCUMENT" | "LINK" | "VIDEO"
   >("LINK");
+  const [commentContent, setCommentContent] = useState("");
+  const [commentTargetTask, setCommentTargetTask] = useState("");
 
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  function handleAddComment(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!selectedDetail) return;
+    setFeedback(null);
+    const parsed = createProgramCommentSchema.safeParse({
+      content: commentContent,
+      taskId: commentTargetTask || undefined,
+    });
+    if (!parsed.success) {
+      setFeedback({
+        type: "error",
+        text: getFirstZodError(parsed.error),
+      });
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await createProgramCommentAction(
+        selectedDetail.id,
+        parsed.data
+      );
+      if (!res.ok) {
+        setFeedback({
+          type: "error",
+          text: res.error ?? "Impossible d'envoyer ce commentaire.",
+        });
+        return;
+      }
+      setCommentContent("");
+      setCommentTargetTask("");
+      refreshCurrentDetail(selectedDetail.id);
+    });
+  }
+
+  function handleDeleteComment(commentId: string) {
+    if (!selectedDetail) return;
+    setFeedback(null);
+    startTransition(async () => {
+      const res = await deleteProgramCommentAction(selectedDetail.id, commentId);
+      if (!res.ok) {
+        setFeedback({
+          type: "error",
+          text: res.error ?? "Impossible de supprimer ce commentaire.",
+        });
+        return;
+      }
+      refreshCurrentDetail(selectedDetail.id);
+    });
+  }
 
   function refreshCurrentDetail(programId: string) {
     startTransition(async () => {
@@ -160,13 +221,22 @@ export function ProgramWorkspaceClient({
 
   function handleAddGoal(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!selectedDetail || !goalTitle.trim()) return;
+    if (!selectedDetail) return;
     setFeedback(null);
-    startTransition(async () => {
-      const res = await createProgramGoalAction(selectedDetail.id, {
-        titre: goalTitle.trim(),
-        indicateurs: goalIndicators.trim() || undefined,
+    const parsed = createGoalSchema.safeParse({
+      titre: goalTitle,
+      indicateurs: goalIndicators || undefined,
+    });
+    if (!parsed.success) {
+      setFeedback({
+        type: "error",
+        text: getFirstZodError(parsed.error),
       });
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await createProgramGoalAction(selectedDetail.id, parsed.data);
       if (!res.ok) {
         setFeedback({
           type: "error",
@@ -214,14 +284,23 @@ export function ProgramWorkspaceClient({
 
   function handleAddTask(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!selectedDetail || !taskTitle.trim()) return;
+    if (!selectedDetail) return;
     setFeedback(null);
-    startTransition(async () => {
-      const res = await createProgramTaskAction(selectedDetail.id, {
-        titre: taskTitle.trim(),
-        goalId: taskGoalId || undefined,
-        echeance: taskDue ? new Date(taskDue).toISOString() : undefined,
+    const parsed = createTaskSchema.safeParse({
+      titre: taskTitle,
+      goalId: taskGoalId || undefined,
+      echeance: taskDue ? new Date(taskDue).toISOString() : undefined,
+    });
+    if (!parsed.success) {
+      setFeedback({
+        type: "error",
+        text: getFirstZodError(parsed.error),
       });
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await createProgramTaskAction(selectedDetail.id, parsed.data);
       if (!res.ok) {
         setFeedback({
           type: "error",
@@ -277,14 +356,26 @@ export function ProgramWorkspaceClient({
 
   function handleAddResource(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!selectedDetail || !resourceTitle.trim() || !resourceUrl.trim()) return;
+    if (!selectedDetail) return;
     setFeedback(null);
-    startTransition(async () => {
-      const res = await createProgramResourceAction(selectedDetail.id, {
-        titre: resourceTitle.trim(),
-        type: resourceType,
-        url: resourceUrl.trim(),
+    const parsed = createResourceSchema.safeParse({
+      titre: resourceTitle,
+      type: resourceType,
+      url: resourceUrl,
+    });
+    if (!parsed.success) {
+      setFeedback({
+        type: "error",
+        text: getFirstZodError(parsed.error),
       });
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await createProgramResourceAction(
+        selectedDetail.id,
+        parsed.data
+      );
       if (!res.ok) {
         setFeedback({
           type: "error",
@@ -891,6 +982,144 @@ export function ProgramWorkspaceClient({
                       </Button>
                     </form>
                   )}
+                </section>
+
+                {/* Commentaires & Journal de suivi (F08) */}
+                <section className="bg-white rounded-3xl border border-border p-6 shadow-xs space-y-4">
+                  <div className="flex items-center gap-2">
+                    <MessageSquare className="h-4 w-4 text-primary" />
+                    <h3 className="text-base font-bold text-foreground">
+                      Commentaires &amp; journal de suivi (
+                      {(selectedDetail.comments ?? []).length})
+                    </h3>
+                  </div>
+
+                  {(selectedDetail.comments ?? []).length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Aucun commentaire de suivi partagé pour le moment.
+                    </p>
+                  ) : (
+                    <ul className="space-y-2.5">
+                      {(selectedDetail.comments ?? []).map((comment) => {
+                        const authorName = comment.author
+                          ? `${comment.author.prenom} ${comment.author.nom}`.trim()
+                          : comment.authorId === selectedDetail.mentorId
+                          ? "Mentor"
+                          : "Mentoré";
+                        const isMentorAuthor =
+                          comment.authorId === selectedDetail.mentorId ||
+                          comment.author?.role === "MENTOR";
+                        const linkedTask = comment.taskId
+                          ? selectedDetail.tasks.find(
+                              (t) => t.id === comment.taskId
+                            )
+                          : undefined;
+                        const canDelete =
+                          role === "mentor" ||
+                          comment.authorId === selectedDetail.menteeId;
+
+                        return (
+                          <li
+                            key={comment.id}
+                            className="p-3.5 rounded-2xl border border-border/70 space-y-1.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs font-bold text-foreground">
+                                  {authorName}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                    isMentorAuthor
+                                      ? "bg-primary/10 text-primary"
+                                      : "bg-secondary/10 text-secondary"
+                                  }`}
+                                >
+                                  {isMentorAuthor ? "Mentor" : "Mentoré"}
+                                </span>
+                                {linkedTask && (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-700">
+                                    Tâche : {linkedTask.titre}
+                                  </span>
+                                )}
+                                <span className="text-[11px] text-muted-foreground">
+                                  {new Date(comment.createdAt).toLocaleString(
+                                    "fr-FR"
+                                  )}
+                                </span>
+                              </div>
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={() =>
+                                    handleDeleteComment(comment.id)
+                                  }
+                                  aria-label="Supprimer le commentaire"
+                                  className="text-muted-foreground hover:text-red-600 shrink-0"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                            <p className="text-xs text-foreground/90 whitespace-pre-wrap leading-relaxed">
+                              {comment.content}
+                            </p>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+
+                  <form
+                    onSubmit={handleAddComment}
+                    className="pt-3 border-t border-border/70 space-y-2.5"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div className="sm:col-span-2 space-y-1">
+                        <Label className="text-xs">
+                          Nouveau commentaire de suivi
+                        </Label>
+                        <Input
+                          value={commentContent}
+                          onChange={(e) => setCommentContent(e.target.value)}
+                          placeholder="Partagez une note d'avancement, un retour ou une question..."
+                          maxLength={2000}
+                          className="h-9 rounded-xl text-xs"
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">
+                          Associer à une tâche (optionnel)
+                        </Label>
+                        <select
+                          aria-label="Tâche associée au commentaire"
+                          value={commentTargetTask}
+                          onChange={(e) => setCommentTargetTask(e.target.value)}
+                          className="h-9 w-full rounded-xl border border-input bg-white px-2.5 text-xs"
+                        >
+                          <option value="">Suivi général du parcours</option>
+                          {selectedDetail.tasks.map((task) => (
+                            <option key={task.id} value={task.id}>
+                              {task.titre}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="flex justify-end">
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={isPending || !commentContent.trim()}
+                        className="rounded-xl h-8 text-xs"
+                      >
+                        <Plus className="h-3.5 w-3.5 mr-1" />
+                        Publier le commentaire
+                      </Button>
+                    </div>
+                  </form>
                 </section>
 
                 {/* Sessions liées au parcours (F08 / F09) */}

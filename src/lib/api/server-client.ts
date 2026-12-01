@@ -103,6 +103,29 @@ export interface ApiResponse<T> {
   error?: string;
 }
 
+function isSafeApiPath(rawPath: string): boolean {
+  if (!rawPath || typeof rawPath !== "string") {
+    return false;
+  }
+  if (
+    rawPath.includes("\\") ||
+    rawPath.includes("?") ||
+    rawPath.includes("#") ||
+    rawPath.includes("://") ||
+    /[\r\n\0]/.test(rawPath)
+  ) {
+    return false;
+  }
+  let decoded = rawPath;
+  try {
+    decoded = decodeURIComponent(rawPath);
+  } catch {
+    return false;
+  }
+  const segments = decoded.split("/");
+  return !segments.some((seg) => seg === ".." || seg === ".");
+}
+
 function buildUrl(
   path: string,
   query?: Record<string, string | number | boolean | undefined | null>
@@ -144,6 +167,15 @@ export async function apiRequest<T>(
   options: ApiRequestOptions = {}
 ): Promise<ApiResponse<T>> {
   const { method = "GET", body, auth = true, tokenOverride, query } = options;
+
+  if (!isSafeApiPath(path)) {
+    return {
+      ok: false,
+      status: 400,
+      data: null,
+      error: "Chemin de requête invalide.",
+    };
+  }
 
   const headers: Record<string, string> = {};
   if (tokenOverride) {

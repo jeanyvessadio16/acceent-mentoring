@@ -2,12 +2,32 @@
 
 import { revalidatePath } from "next/cache";
 import { apiRequest } from "@/lib/api/server-client";
+import {
+  createMasterclassResourceSchema,
+  createMasterclassSchema,
+  createOpportunitySchema,
+  createReportSchema,
+  matchingWeightsSchema,
+  updateAdminReportSchema,
+  updateMasterclassSchema,
+  updateOpportunitySchema,
+} from "@/lib/schemas/catalogs";
+import { entityIdField, getFirstZodError } from "@/lib/schemas/common";
 
 export type MasterclassStatusValue =
   | "UPCOMING"
   | "LIVE"
   | "COMPLETED"
   | "CANCELLED";
+
+export interface MasterclassResourceApiItem {
+  id: string;
+  masterclassId: string;
+  titre: string;
+  type: "DOCUMENT" | "LINK" | "VIDEO" | string;
+  url: string;
+  createdAt: string;
+}
 
 export interface MasterclassApiItem {
   id: string;
@@ -25,7 +45,8 @@ export interface MasterclassApiItem {
   googleEventHtmlLink?: string | null;
   statut: MasterclassStatusValue | string;
   maxParticipants: number | null;
-  _count?: { registrations: number };
+  resources?: MasterclassResourceApiItem[];
+  _count?: { registrations: number; resources?: number };
 }
 
 export interface MasterclassRegistrationApiItem {
@@ -191,9 +212,12 @@ export async function getMyMasterclassRegistrationsAction(): Promise<{
 export async function registerMasterclassAction(
   id: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/masterclasses/${id}/register`, {
-    method: "POST",
-  });
+  const res = await apiRequest(
+    `/masterclasses/${encodeURIComponent(id)}/register`,
+    {
+      method: "POST",
+    }
+  );
   if (!res.ok) {
     return {
       ok: false,
@@ -207,9 +231,12 @@ export async function registerMasterclassAction(
 export async function unregisterMasterclassAction(
   id: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/masterclasses/${id}/register`, {
-    method: "DELETE",
-  });
+  const res = await apiRequest(
+    `/masterclasses/${encodeURIComponent(id)}/register`,
+    {
+      method: "DELETE",
+    }
+  );
   if (!res.ok) {
     return {
       ok: false,
@@ -228,6 +255,7 @@ export async function getMasterclassAccessAction(id: string): Promise<{
     statut: string;
     lienLive: string | null;
     lienReplay: string | null;
+    resources?: MasterclassResourceApiItem[];
   };
   error?: string;
 }> {
@@ -237,7 +265,8 @@ export async function getMasterclassAccessAction(id: string): Promise<{
     statut: string;
     lienLive: string | null;
     lienReplay: string | null;
-  }>(`/masterclasses/${id}/access`);
+    resources?: MasterclassResourceApiItem[];
+  }>(`/masterclasses/${encodeURIComponent(id)}/access`);
 
   if (!res.ok || !res.data) {
     return {
@@ -263,9 +292,20 @@ export async function createMasterclassAction(dto: {
   statut?: MasterclassStatusValue;
   maxParticipants?: number;
 }): Promise<{ ok: boolean; data?: MasterclassApiItem; error?: string }> {
+  const parsed = createMasterclassSchema.safeParse(dto);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: getFirstZodError(
+        parsed.error,
+        "Veuillez vérifier les informations de la masterclass."
+      ),
+    };
+  }
+
   const res = await apiRequest<MasterclassApiItem>("/masterclasses", {
     method: "POST",
-    body: dto,
+    body: parsed.data,
   });
   if (!res.ok || !res.data) {
     return {
@@ -294,10 +334,22 @@ export async function updateMasterclassAction(
     maxParticipants: number;
   }>
 ): Promise<{ ok: boolean; data?: MasterclassApiItem; error?: string }> {
-  const res = await apiRequest<MasterclassApiItem>(`/masterclasses/${id}`, {
-    method: "PATCH",
-    body: dto,
-  });
+  const parsedId = entityIdField("La masterclass").safeParse(id);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const parsed = updateMasterclassSchema.safeParse(dto);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
+  const res = await apiRequest<MasterclassApiItem>(
+    `/masterclasses/${encodeURIComponent(parsedId.data)}`,
+    {
+      method: "PATCH",
+      body: parsed.data,
+    }
+  );
   if (!res.ok || !res.data) {
     return {
       ok: false,
@@ -311,7 +363,7 @@ export async function updateMasterclassAction(
 export async function deleteMasterclassAction(
   id: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/masterclasses/${id}`, {
+  const res = await apiRequest(`/masterclasses/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
   if (!res.ok) {
@@ -330,7 +382,7 @@ export async function listMasterclassRegistrationsAction(id: string): Promise<{
   error?: string;
 }> {
   const res = await apiRequest<MasterclassRegistrationApiItem[]>(
-    `/masterclasses/${id}/registrations`
+    `/masterclasses/${encodeURIComponent(id)}/registrations`
   );
   if (!res.ok || !res.data) {
     return {
@@ -348,7 +400,9 @@ export async function markMasterclassAttendanceAction(
   attended: boolean
 ): Promise<{ ok: boolean; error?: string }> {
   const res = await apiRequest(
-    `/masterclasses/${masterclassId}/registrations/${userId}/attendance`,
+    `/masterclasses/${encodeURIComponent(
+      masterclassId
+    )}/registrations/${encodeURIComponent(userId)}/attendance`,
     {
       method: "PATCH",
       body: { attended },
@@ -358,6 +412,66 @@ export async function markMasterclassAttendanceAction(
     return {
       ok: false,
       error: res.error ?? "Impossible de mettre à jour la présence.",
+    };
+  }
+  revalidateCatalogPaths();
+  return { ok: true };
+}
+
+export async function addMasterclassResourceAction(
+  masterclassId: string,
+  dto: {
+    titre: string;
+    type?: "DOCUMENT" | "LINK" | "VIDEO";
+    url: string;
+  }
+): Promise<{
+  ok: boolean;
+  data?: MasterclassResourceApiItem;
+  error?: string;
+}> {
+  const parsedId = entityIdField("La masterclass").safeParse(masterclassId);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const parsed = createMasterclassResourceSchema.safeParse(dto);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
+  const res = await apiRequest<MasterclassResourceApiItem>(
+    `/masterclasses/${encodeURIComponent(parsedId.data)}/resources`,
+    {
+      method: "POST",
+      body: parsed.data,
+    }
+  );
+  if (!res.ok || !res.data) {
+    return {
+      ok: false,
+      error: res.error ?? "Impossible d'ajouter cette ressource pédagogique.",
+    };
+  }
+  revalidateCatalogPaths();
+  return { ok: true, data: res.data };
+}
+
+export async function deleteMasterclassResourceAction(
+  masterclassId: string,
+  resourceId: string
+): Promise<{ ok: boolean; error?: string }> {
+  const res = await apiRequest(
+    `/masterclasses/${encodeURIComponent(
+      masterclassId
+    )}/resources/${encodeURIComponent(resourceId)}`,
+    {
+      method: "DELETE",
+    }
+  );
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: res.error ?? "Impossible de supprimer cette ressource.",
     };
   }
   revalidateCatalogPaths();
@@ -430,9 +544,12 @@ export async function getMyOpportunityFavoritesAction(): Promise<{
 export async function addOpportunityFavoriteAction(
   id: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/opportunities/${id}/favorite`, {
-    method: "POST",
-  });
+  const res = await apiRequest(
+    `/opportunities/${encodeURIComponent(id)}/favorite`,
+    {
+      method: "POST",
+    }
+  );
   if (!res.ok) {
     return {
       ok: false,
@@ -446,9 +563,12 @@ export async function addOpportunityFavoriteAction(
 export async function removeOpportunityFavoriteAction(
   id: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/opportunities/${id}/favorite`, {
-    method: "DELETE",
-  });
+  const res = await apiRequest(
+    `/opportunities/${encodeURIComponent(id)}/favorite`,
+    {
+      method: "DELETE",
+    }
+  );
   if (!res.ok) {
     return {
       ok: false,
@@ -469,9 +589,20 @@ export async function createOpportunityAction(dto: {
   lienCandidature: string;
   dateExpiration: string;
 }): Promise<{ ok: boolean; data?: OpportunityApiItem; error?: string }> {
+  const parsed = createOpportunitySchema.safeParse(dto);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: getFirstZodError(
+        parsed.error,
+        "Veuillez vérifier les informations de l'opportunité."
+      ),
+    };
+  }
+
   const res = await apiRequest<OpportunityApiItem>("/opportunities", {
     method: "POST",
-    body: dto,
+    body: parsed.data,
   });
   if (!res.ok || !res.data) {
     return {
@@ -497,10 +628,22 @@ export async function updateOpportunityAction(
     status: OpportunityStatusValue;
   }>
 ): Promise<{ ok: boolean; data?: OpportunityApiItem; error?: string }> {
-  const res = await apiRequest<OpportunityApiItem>(`/opportunities/${id}`, {
-    method: "PATCH",
-    body: dto,
-  });
+  const parsedId = entityIdField("L'opportunité").safeParse(id);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const parsed = updateOpportunitySchema.safeParse(dto);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
+  const res = await apiRequest<OpportunityApiItem>(
+    `/opportunities/${encodeURIComponent(parsedId.data)}`,
+    {
+      method: "PATCH",
+      body: parsed.data,
+    }
+  );
   if (!res.ok || !res.data) {
     return {
       ok: false,
@@ -514,7 +657,7 @@ export async function updateOpportunityAction(
 export async function deleteOpportunityAction(
   id: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/opportunities/${id}`, {
+  const res = await apiRequest(`/opportunities/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
   if (!res.ok) {
@@ -537,9 +680,20 @@ export async function createReportAction(dto: {
   targetId: string;
   motif: string;
 }): Promise<{ ok: boolean; error?: string }> {
+  const parsed = createReportSchema.safeParse(dto);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: getFirstZodError(
+        parsed.error,
+        "Merci de vérifier le motif de votre signalement."
+      ),
+    };
+  }
+
   const res = await apiRequest("/reports", {
     method: "POST",
-    body: dto,
+    body: parsed.data,
   });
   if (!res.ok) {
     return {
@@ -594,10 +748,22 @@ export async function updateAdminReportAction(
     adminNotes?: string;
   }
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await apiRequest(`/admin/reports/${id}`, {
-    method: "PATCH",
-    body: payload,
-  });
+  const parsedId = entityIdField("Le signalement").safeParse(id);
+  if (!parsedId.success) {
+    return { ok: false, error: getFirstZodError(parsedId.error) };
+  }
+  const parsed = updateAdminReportSchema.safeParse(payload);
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
+  const res = await apiRequest(
+    `/admin/reports/${encodeURIComponent(parsedId.data)}`,
+    {
+      method: "PATCH",
+      body: parsed.data,
+    }
+  );
   if (!res.ok) {
     return {
       ok: false,
@@ -642,9 +808,20 @@ export async function updateMatchingWeightsAction(dto: {
   languageWeight: number;
   formatWeight: number;
 }): Promise<{ ok: boolean; error?: string }> {
+  const parsed = matchingWeightsSchema.safeParse(dto);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: getFirstZodError(
+        parsed.error,
+        "Pondérations invalides (somme attendue : 1.00)."
+      ),
+    };
+  }
+
   const res = await apiRequest("/admin/matching-weights", {
     method: "PATCH",
-    body: dto,
+    body: parsed.data,
   });
   if (!res.ok) {
     return {

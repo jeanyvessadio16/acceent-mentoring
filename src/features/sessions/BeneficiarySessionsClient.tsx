@@ -19,6 +19,11 @@ import {
   submitSessionFeedbackAction,
   type MentorshipSessionApiItem,
 } from "@/lib/actions/sessions";
+import { getFirstZodError } from "@/lib/schemas/common";
+import {
+  rescheduleSessionSchema,
+  sessionFeedbackSchema,
+} from "@/lib/schemas/sessions";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -105,23 +110,28 @@ export function BeneficiarySessionsClient({
 
     const startIso = new Date(`${rescheduleDate}T${rescheduleStart}:00`);
     const endIso = new Date(`${rescheduleDate}T${rescheduleEnd}:00`);
-    if (
-      Number.isNaN(startIso.getTime()) ||
-      Number.isNaN(endIso.getTime()) ||
-      endIso <= startIso
-    ) {
+    if (Number.isNaN(startIso.getTime()) || Number.isNaN(endIso.getTime())) {
       setFeedback({
         type: "error",
-        text: "L'heure de fin doit être postérieure à l'heure de début.",
+        text: "Veuillez sélectionner une date et des horaires valides.",
+      });
+      return;
+    }
+
+    const parsed = rescheduleSessionSchema.safeParse({
+      dateDebut: startIso.toISOString(),
+      dateFin: endIso.toISOString(),
+    });
+    if (!parsed.success) {
+      setFeedback({
+        type: "error",
+        text: getFirstZodError(parsed.error),
       });
       return;
     }
 
     startTransition(async () => {
-      const res = await rescheduleSessionAction(sessionId, {
-        dateDebut: startIso.toISOString(),
-        dateFin: endIso.toISOString(),
-      });
+      const res = await rescheduleSessionAction(sessionId, parsed.data);
       if (!res.ok || !res.data) {
         setFeedback({
           type: "error",
@@ -178,14 +188,21 @@ export function BeneficiarySessionsClient({
   ) {
     e.preventDefault();
     setFeedback(null);
-    const rating = ratingMap[sessionId] ?? 5;
-    const text = feedbackMap[sessionId]?.trim() || undefined;
+    const parsed = sessionFeedbackSchema.safeParse({
+      rating: ratingMap[sessionId] ?? 5,
+      feedback: feedbackMap[sessionId],
+    });
+    if (!parsed.success) {
+      setFeedback({
+        type: "error",
+        text: getFirstZodError(parsed.error),
+      });
+      return;
+    }
+    const { rating, feedback: text } = parsed.data;
 
     startTransition(async () => {
-      const res = await submitSessionFeedbackAction(sessionId, {
-        rating,
-        feedback: text,
-      });
+      const res = await submitSessionFeedbackAction(sessionId, parsed.data);
       if (!res.ok) {
         setFeedback({
           type: "error",
@@ -198,7 +215,7 @@ export function BeneficiarySessionsClient({
           s.id === sessionId
             ? {
               ...s,
-              rating,
+              rating: rating ?? s.rating,
               feedbackMentee: text ?? s.feedbackMentee ?? s.feedback ?? null,
               feedback: text ?? s.feedbackMentee ?? s.feedback ?? null,
             }

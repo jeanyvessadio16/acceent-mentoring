@@ -21,13 +21,21 @@ import {
   Upload,
   Trash2,
   Settings,
+  FileText,
+  ExternalLink,
 } from "lucide-react";
 import type { UserFullProfile } from "@/lib/actions/profile";
-import type { PublicProfileField } from "@/lib/schemas/profile";
+import { getFirstZodError } from "@/lib/schemas/common";
+import {
+  profileUpdateSchema,
+  type PublicProfileField,
+} from "@/lib/schemas/profile";
 import {
   updateUserFullProfileAction,
   uploadProfilePhotoAction,
   deleteProfilePhotoAction,
+  uploadMentorCvAction,
+  deleteMentorCvAction,
   updateMentorAvailabilityAction,
 } from "@/lib/actions/profile";
 import { UserSettingsPanel } from "./UserSettingsPanel";
@@ -35,6 +43,8 @@ import {
   MAX_PROFILE_PHOTO_BYTES,
   ALLOWED_PROFILE_PHOTO_MIME_TYPES,
 } from "@/lib/utils/avatar-upload";
+import { MAX_CV_FILE_BYTES } from "@/lib/utils/cv-upload";
+import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { Button } from "@/components/ui/button";
 
 interface UserProfileEditorProps {
@@ -228,6 +238,14 @@ export function UserProfileEditor({ initialProfile }: UserProfileEditorProps) {
   const [mentorReferences, setMentorReferences] = useState(
     profile.mentorProfile?.references || ""
   );
+  const cvInputRef = useRef<HTMLInputElement | null>(null);
+  const [mentorCvUrl, setMentorCvUrl] = useState<string | null>(
+    profile.mentorProfile?.cvUrl || null
+  );
+  const [mentorSignedCvUrl, setMentorSignedCvUrl] = useState<string | null>(
+    profile.mentorProfile?.signedCvUrl || null
+  );
+  const [isUploadingCv, setIsUploadingCv] = useState(false);
 
   // Transition & Feedback
   const [isPending, startTransition] = useTransition();
@@ -236,7 +254,70 @@ export function UserProfileEditor({ initialProfile }: UserProfileEditorProps) {
     message: string;
   } | null>(null);
 
-  const displayedPhotoUrl = localPreviewUrl || photoUrl;
+  const displayedPhotoUrl = localPreviewUrl || sanitizeExternalUrl(photoUrl) || "";
+
+  const handleCvUpload = async (file: File) => {
+    setFeedback(null);
+    if (file.type && file.type !== "application/pdf") {
+      setFeedback({
+        type: "error",
+        message: "Format non supporté. Veuillez sélectionner un document PDF.",
+      });
+      return;
+    }
+    if (file.size <= 0 || file.size > MAX_CV_FILE_BYTES) {
+      setFeedback({
+        type: "error",
+        message: "Le CV PDF doit être non vide et ne pas dépasser 5 Mo.",
+      });
+      return;
+    }
+
+    setIsUploadingCv(true);
+    try {
+      const fd = new FormData();
+      fd.set("file", file);
+      const res = await uploadMentorCvAction(fd);
+      if (!res.success) {
+        setFeedback({ type: "error", message: res.message });
+        return;
+      }
+      setMentorCvUrl(res.cvUrl ?? null);
+      setMentorSignedCvUrl(res.signedCvUrl ?? null);
+      setFeedback({ type: "success", message: res.message });
+      router.refresh();
+    } catch {
+      setFeedback({
+        type: "error",
+        message: "Erreur réseau lors de l'envoi du CV PDF.",
+      });
+    } finally {
+      setIsUploadingCv(false);
+    }
+  };
+
+  const handleCvDelete = async () => {
+    setFeedback(null);
+    setIsUploadingCv(true);
+    try {
+      const res = await deleteMentorCvAction();
+      if (!res.success) {
+        setFeedback({ type: "error", message: res.message });
+        return;
+      }
+      setMentorCvUrl(null);
+      setMentorSignedCvUrl(null);
+      setFeedback({ type: "success", message: res.message });
+      router.refresh();
+    } catch {
+      setFeedback({
+        type: "error",
+        message: "Erreur réseau lors de la suppression du CV.",
+      });
+    } finally {
+      setIsUploadingCv(false);
+    }
+  };
 
   const handlePhotoUpload = async (file: File) => {
     setFeedback(null);
@@ -404,9 +485,21 @@ export function UserProfileEditor({ initialProfile }: UserProfileEditorProps) {
         : {}),
     };
 
+    const parsed = profileUpdateSchema.safeParse(payload);
+    if (!parsed.success) {
+      setFeedback({
+        type: "error",
+        message: getFirstZodError(
+          parsed.error,
+          "Veuillez vérifier les champs de votre profil."
+        ),
+      });
+      return;
+    }
+
     startTransition(async () => {
       try {
-        const result = await updateUserFullProfileAction(payload);
+        const result = await updateUserFullProfileAction(parsed.data);
         if (result.success) {
           setFeedback({
             type: "success",
@@ -1776,6 +1869,81 @@ export function UserProfileEditor({ initialProfile }: UserProfileEditorProps) {
                   placeholder="Ex: Mentor Programme YALI, Jury Hackathon..."
                   className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                 />
+              </div>
+
+              {/* CV PDF justificatif (F03) */}
+              <div className="sm:col-span-2 pt-3 border-t border-border/70 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <label className="font-semibold text-foreground block">
+                      Mon CV PDF justificatif (F03)
+                    </label>
+                    <p className="text-[11px] text-muted-foreground">
+                      Document strictement privé réservé à l&apos;équipe de validation administrative (PDF uniquement, max 5 Mo).
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {sanitizeExternalUrl(mentorSignedCvUrl) && (
+                      <a
+                        href={sanitizeExternalUrl(mentorSignedCvUrl)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-secondary/10 text-secondary hover:bg-secondary/15 transition-colors"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        <span>Consulter mon CV actuel</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+
+                    <input
+                      ref={cvInputRef}
+                      type="file"
+                      accept="application/pdf"
+                      onChange={(e) => {
+                        const chosen = e.target.files?.[0];
+                        if (chosen) {
+                          void handleCvUpload(chosen);
+                        }
+                        e.target.value = "";
+                      }}
+                      className="hidden"
+                    />
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isUploadingCv}
+                      onClick={() => cvInputRef.current?.click()}
+                      className="rounded-full text-xs gap-1.5"
+                    >
+                      {isUploadingCv ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {mentorCvUrl ? "Remplacer mon CV PDF" : "Téléverser mon CV PDF"}
+                      </span>
+                    </Button>
+
+                    {mentorCvUrl && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={isUploadingCv}
+                        onClick={() => void handleCvDelete()}
+                        className="rounded-full text-xs text-red-600 hover:text-red-700 hover:bg-red-50 gap-1"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Retirer</span>
+                      </Button>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           </div>

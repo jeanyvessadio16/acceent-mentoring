@@ -2,6 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { apiRequest } from "@/lib/api/server-client";
+import {
+  adminUpdateUserRoleSchema,
+  adminUpdateUserStatusSchema,
+} from "@/lib/schemas/admin";
+import { entityIdField, getFirstZodError } from "@/lib/schemas/common";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import type {
   AdminDashboardStats,
@@ -90,6 +95,9 @@ const EMPTY_PLATFORM_STATS: AdminDashboardStats = {
   totalOpportunitiesCount: 0,
   activeOpportunitiesCount: 0,
   employmentStageOpportunitiesCount: 0,
+  trainingOpportunitiesCount: 0,
+  enterprisesCount: 0,
+  activePartnersCount: 0,
   pendingReportsCount: 0,
   demographics: {
     femalePercentage: 0,
@@ -134,6 +142,9 @@ interface AdminStatsApiResponse {
     totalOpportunitiesCount?: number;
     activeOpportunitiesCount?: number;
     employmentStageOpportunitiesCount?: number;
+    trainingOpportunitiesCount?: number;
+    enterprisesCount?: number;
+    activePartnersCount?: number;
     pendingReportsCount?: number;
   };
   demographics: {
@@ -236,6 +247,9 @@ export async function getAdminStatsAction(): Promise<AdminDashboardStats> {
     totalOpportunitiesCount: kpis.totalOpportunitiesCount ?? 0,
     activeOpportunitiesCount: kpis.activeOpportunitiesCount ?? 0,
     employmentStageOpportunitiesCount: kpis.employmentStageOpportunitiesCount ?? 0,
+    trainingOpportunitiesCount: kpis.trainingOpportunitiesCount ?? 0,
+    enterprisesCount: kpis.enterprisesCount ?? 0,
+    activePartnersCount: kpis.activePartnersCount ?? 0,
     pendingReportsCount: kpis.pendingReportsCount ?? 0,
     demographics: {
       femalePercentage: demographics.femalePercentage ?? 0,
@@ -316,17 +330,28 @@ export async function updateUserStatusAction(
   userId: string,
   newStatus: "approved" | "rejected" | "suspended" | "active"
 ): Promise<{ success: boolean; message: string }> {
+  const parsed = adminUpdateUserStatusSchema.safeParse({ userId, newStatus });
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: getFirstZodError(parsed.error, "Paramètres de statut invalides."),
+    };
+  }
+
   const dbStatus =
-    newStatus === "approved" || newStatus === "active"
+    parsed.data.newStatus === "approved" || parsed.data.newStatus === "active"
       ? "ACTIVE"
-      : newStatus === "rejected"
+      : parsed.data.newStatus === "rejected"
       ? "REJECTED"
       : "SUSPENDED";
 
-  const res = await apiRequest(`/admin/users/${userId}/status`, {
-    method: "PATCH",
-    body: { status: dbStatus },
-  });
+  const res = await apiRequest(
+    `/admin/users/${encodeURIComponent(parsed.data.userId)}/status`,
+    {
+      method: "PATCH",
+      body: { status: dbStatus },
+    }
+  );
 
   if (!res.ok) {
     return {
@@ -369,10 +394,21 @@ export async function updateUserRoleAction(
   userId: string,
   role: AdminAssignableRole
 ): Promise<{ success: boolean; message: string }> {
-  const res = await apiRequest(`/admin/users/${userId}/role`, {
-    method: "PATCH",
-    body: { role },
-  });
+  const parsed = adminUpdateUserRoleSchema.safeParse({ userId, role });
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: getFirstZodError(parsed.error, "Rôle sélectionné invalide."),
+    };
+  }
+
+  const res = await apiRequest(
+    `/admin/users/${encodeURIComponent(parsed.data.userId)}/role`,
+    {
+      method: "PATCH",
+      body: { role: parsed.data.role },
+    }
+  );
 
   if (!res.ok) {
     return {
@@ -397,9 +433,20 @@ export async function updateUserRoleAction(
 export async function deleteUserByAdminAction(
   userId: string
 ): Promise<{ success: boolean; message: string }> {
-  const res = await apiRequest<{ message?: string }>(`/admin/users/${userId}`, {
-    method: "DELETE",
-  });
+  const parsedId = entityIdField("Le compte utilisateur").safeParse(userId);
+  if (!parsedId.success) {
+    return {
+      success: false,
+      message: getFirstZodError(parsedId.error),
+    };
+  }
+
+  const res = await apiRequest<{ message?: string }>(
+    `/admin/users/${encodeURIComponent(parsedId.data)}`,
+    {
+      method: "DELETE",
+    }
+  );
 
   if (!res.ok) {
     return {
@@ -443,6 +490,8 @@ export interface AdminSessionItem {
   titre: string;
   dateDebut: string;
   dateFin: string;
+  imageUrl?: string | null;
+  notes?: string | null;
   status: string;
   rating: number | null;
   meetingUrl: string | null;

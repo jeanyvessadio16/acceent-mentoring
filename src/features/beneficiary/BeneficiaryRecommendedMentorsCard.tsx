@@ -15,6 +15,8 @@ import {
   recalculateMatchingAction,
   type MatchingRecommendationApiItem,
 } from "@/lib/actions/mentoring";
+import { getFirstZodError } from "@/lib/schemas/common";
+import { matchingFilterSchema } from "@/lib/schemas/mentoring";
 import { ROUTES } from "@/lib/constants";
 import type { BeneficiaryDashboardData } from "@/types";
 import { Button } from "@/components/ui/button";
@@ -62,13 +64,19 @@ export function BeneficiaryRecommendedMentorsCard({
     e.preventDefault();
     setErrorMessage(null);
     const parsedScore = minScore ? Number(minScore) : undefined;
+    const parsed = matchingFilterSchema.safeParse({
+      minScore: parsedScore,
+      secteur,
+      langue,
+      typesMentoring,
+    });
+    if (!parsed.success) {
+      setErrorMessage(getFirstZodError(parsed.error));
+      return;
+    }
+
     startTransition(async () => {
-      const res = await getMatchingRecommendationsAction({
-        minScore: parsedScore,
-        secteur,
-        langue,
-        typesMentoring,
-      });
+      const res = await getMatchingRecommendationsAction(parsed.data);
       if (!res.ok) {
         setErrorMessage(
           res.error ?? "Impossible de filtrer les recommandations."

@@ -4,7 +4,9 @@ import { connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
 
 import { listManagedMasterclassesAction } from "@/lib/actions/catalogs";
+import { getGoogleCalendarStatusAction } from "@/lib/actions/google-calendar";
 import { MasterclassManagerClient } from "@/features/catalogs/MasterclassManagerClient";
+import { GoogleCalendarSyncBanner } from "@/features/sessions/GoogleCalendarSyncBanner";
 import { ROUTES } from "@/lib/constants";
 
 export const instant = false;
@@ -17,7 +19,10 @@ export const metadata: Metadata = {
 
 export default async function AdminMasterclassesPage() {
   await connection();
-  const mcRes = await listManagedMasterclassesAction();
+  const [mcRes, calendarStatus] = await Promise.all([
+    listManagedMasterclassesAction(),
+    getGoogleCalendarStatusAction(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -37,6 +42,11 @@ export default async function AdminMasterclassesPage() {
           les liens live/replay.
         </p>
       </div>
+
+      <GoogleCalendarSyncBanner
+        initialStatus={calendarStatus}
+        returnTo="/admin/masterclasses"
+      />
 
       <MasterclassManagerClient initialMasterclasses={mcRes.data} />
     </div>

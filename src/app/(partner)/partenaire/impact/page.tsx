@@ -36,10 +36,11 @@ export default async function PartnerImpactPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {[
           { label: "Bénéficiaires", value: stats.totalBeneficiaries },
           { label: "Mentors engagés", value: stats.totalMentors },
+          { label: "Partenaires", value: stats.totalPartners },
           { label: "Parcours en cours", value: stats.activePrograms },
           { label: "Séances terminées", value: stats.completedSessions },
         ].map((item) => (

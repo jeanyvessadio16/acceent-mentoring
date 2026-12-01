@@ -20,6 +20,8 @@ import {
   type MentorSearchFilter,
   type MentorSearchResultItem,
 } from "@/lib/actions/mentoring";
+import { getFirstZodError } from "@/lib/schemas/common";
+import { mentorSearchFilterSchema } from "@/lib/schemas/mentoring";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,10 +35,12 @@ function getMentorDisplay(mentor: MentorSearchResultItem) {
   const prenom = mentor.user?.prenom ?? mentor.prenom ?? "";
   const nom = mentor.user?.nom ?? mentor.nom ?? "";
   const pays = mentor.user?.pays ?? mentor.pays ?? "";
+  const ville = mentor.user?.profile?.ville ?? mentor.ville ?? "";
+  const locationLabel = [ville, pays].filter(Boolean).join(", ");
   const fullName = `${prenom} ${nom}`.trim() || "Mentor ACCEENT";
   const initials =
     `${prenom[0] ?? ""}${nom[0] ?? "M"}`.toUpperCase() || "M";
-  return { fullName, initials, pays };
+  return { fullName, initials, pays, ville, locationLabel };
 }
 
 export function MentorsFilterableCatalog({
@@ -77,22 +81,24 @@ export function MentorsFilterableCatalog({
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const parsedExp = Number(minExperience);
-    runSearch(
-      {
-        search,
-        expertise,
-        secteur,
-        pays,
-        ville,
-        langue,
-        typesMentoring,
-        minExperience: Number.isFinite(parsedExp) && parsedExp > 0 ? parsedExp : undefined,
-        disponibilite,
-        limit: 30,
-      },
-      true
-    );
+    const parsedExp = minExperience.trim() !== "" ? Number(minExperience) : undefined;
+    const parsed = mentorSearchFilterSchema.safeParse({
+      search,
+      expertise,
+      secteur,
+      pays,
+      ville,
+      langue,
+      typesMentoring,
+      minExperience: parsedExp,
+      disponibilite,
+      limit: 30,
+    });
+    if (!parsed.success) {
+      setErrorMessage(getFirstZodError(parsed.error));
+      return;
+    }
+    runSearch(parsed.data, true);
   }
 
   function handleReset() {
@@ -254,7 +260,7 @@ export function MentorsFilterableCatalog({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {mentors.map((mentor) => {
-            const { fullName, initials, pays: mentorPays } =
+            const { fullName, initials, locationLabel } =
               getMentorDisplay(mentor);
             const safePhotoUrl = sanitizeExternalUrl(mentor.photoUrl);
             const detailHref =
@@ -308,10 +314,10 @@ export function MentorsFilterableCatalog({
                         </span>
                       </p>
                       <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground pt-0.5">
-                        {mentorPays && (
+                        {locationLabel && (
                           <span className="inline-flex items-center gap-1">
                             <MapPin className="h-3 w-3" />
-                            {mentorPays}
+                            {locationLabel}
                           </span>
                         )}
                         <span className="inline-flex items-center gap-1">

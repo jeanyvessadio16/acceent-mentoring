@@ -55,7 +55,16 @@ interface MasterclassesScheduleCalendarProps {
   registeredIds?: string[];
   accessMap?: Record<
     string,
-    { lienLive: string | null; lienReplay: string | null }
+    {
+      lienLive: string | null;
+      lienReplay: string | null;
+      resources?: Array<{
+        id: string;
+        titre: string;
+        type: string;
+        url: string;
+      }>;
+    }
   >;
   onRegister?: (id: string) => void;
   onUnregister?: (id: string) => void;
@@ -241,6 +250,7 @@ export function MasterclassesScheduleCalendar({
       ? {
           lienLive: selectedMasterclass.lienLive ?? null,
           lienReplay: selectedMasterclass.lienReplay ?? null,
+          resources: selectedMasterclass.resources ?? [],
         }
       : accessMap[selectedMasterclass.id] ?? null
     : null;
@@ -359,6 +369,32 @@ export function MasterclassesScheduleCalendar({
             </p>
           )}
 
+          {resolvedAccess?.resources && resolvedAccess.resources.length > 0 && (
+            <div className="space-y-1.5 pt-1">
+              <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">
+                Supports &amp; ressources ({resolvedAccess.resources.length})
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {resolvedAccess.resources.map((resItem) => {
+                  const safeResUrl = sanitizeExternalUrl(resItem.url);
+                  if (!safeResUrl) return null;
+                  return (
+                    <a
+                      key={resItem.id}
+                      href={safeResUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-card border border-border text-foreground hover:bg-muted transition-colors"
+                    >
+                      <span>{resItem.titre}</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {mode === "public" && (
               <Link
@@ -371,8 +407,8 @@ export function MasterclassesScheduleCalendar({
 
             {mode === "beneficiary" &&
               selectedMasterclass.statut !== "CANCELLED" &&
-              selectedMasterclass.statut !== "COMPLETED" &&
               (isSelectedRegistered ? (
+                selectedMasterclass.statut !== "COMPLETED" &&
                 onUnregister && (
                   <Button
                     type="button"
@@ -394,14 +430,15 @@ export function MasterclassesScheduleCalendar({
                     onClick={() => onRegister(selectedMasterclass.id)}
                     className="rounded-full"
                   >
-                    S&apos;inscrire à la masterclass
+                    {selectedMasterclass.statut === "COMPLETED"
+                      ? "S'inscrire pour accéder au replay"
+                      : "S'inscrire à la masterclass"}
                   </Button>
                 )
               ))}
 
             {mode === "beneficiary" &&
-              (isSelectedRegistered ||
-                selectedMasterclass.statut === "COMPLETED") &&
+              isSelectedRegistered &&
               !resolvedAccess &&
               onLoadAccess && (
                 <Button
@@ -415,12 +452,12 @@ export function MasterclassesScheduleCalendar({
                   {selectedMasterclass.statut === "COMPLETED" ? (
                     <>
                       <PlayCircle className="h-3.5 w-3.5 mr-1" />
-                      Voir le replay
+                      Voir le replay &amp; ressources
                     </>
                   ) : (
                     <>
                       <Video className="h-3.5 w-3.5 mr-1" />
-                      Obtenir le lien Live
+                      Obtenir les liens &amp; ressources
                     </>
                   )}
                 </Button>

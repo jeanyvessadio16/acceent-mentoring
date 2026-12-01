@@ -42,7 +42,14 @@ export function BeneficiaryMasterclassesClient({
     initialRegistrations.map((r) => r.masterclassId)
   );
   const [accessMap, setAccessMap] = useState<
-    Record<string, { lienLive: string | null; lienReplay: string | null }>
+    Record<
+      string,
+      {
+        lienLive: string | null;
+        lienReplay: string | null;
+        resources?: MasterclassApiItem["resources"];
+      }
+    >
   >({});
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -119,6 +126,7 @@ export function BeneficiaryMasterclassesClient({
         [id]: {
           lienLive: res.data!.lienLive,
           lienReplay: res.data!.lienReplay,
+          resources: res.data!.resources ?? [],
         },
       }));
     });
@@ -272,7 +280,36 @@ export function BeneficiaryMasterclassesClient({
                   </div>
                 </div>
 
-                <div className="px-6 pb-6 pt-4 border-t border-border/70 flex flex-wrap items-center justify-between gap-2">
+                <div className="px-6 pb-6 pt-4 border-t border-border/70 space-y-3">
+                  {isRegistered &&
+                    loadedLinks?.resources &&
+                    loadedLinks.resources.length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide">
+                          Supports &amp; ressources ({loadedLinks.resources.length})
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {loadedLinks.resources.map((resItem) => {
+                            const safeResUrl = sanitizeExternalUrl(resItem.url);
+                            if (!safeResUrl) return null;
+                            return (
+                              <a
+                                key={resItem.id}
+                                href={safeResUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-800 hover:bg-slate-200 transition-colors"
+                              >
+                                <span>{resItem.titre}</span>
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                   {isRegistered ? (
                     <>
                       <div className="flex flex-wrap items-center gap-2">
@@ -287,7 +324,7 @@ export function BeneficiaryMasterclassesClient({
                             {isPending && (
                               <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
                             )}
-                            Accéder au live / replay
+                            Accéder aux liens &amp; ressources
                           </Button>
                         )}
                         {safeLiveUrl && (
@@ -338,6 +375,7 @@ export function BeneficiaryMasterclassesClient({
                       S&apos;inscrire à la masterclass
                     </Button>
                   )}
+                  </div>
                 </div>
               </article>
             );

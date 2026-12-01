@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, Send } from "lucide-react";
 
 import { createMentorshipRequestAction } from "@/lib/actions/mentoring";
+import { getFirstZodError } from "@/lib/schemas/common";
+import { createMentorshipRequestSchema } from "@/lib/schemas/mentoring";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,23 +41,23 @@ export function MentorshipRequestFormClient({
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    if (!objectif.trim() || !problematique.trim() || !message.trim()) {
-      setErrorMessage(
-        "Merci de renseigner votre objectif, votre problématique et votre message."
-      );
+    const parsed = createMentorshipRequestSchema.safeParse({
+      mentorId,
+      objectif,
+      problematique,
+      duree,
+      frequence,
+      format,
+      message,
+    });
+
+    if (!parsed.success) {
+      setErrorMessage(getFirstZodError(parsed.error));
       return;
     }
 
     startTransition(async () => {
-      const result = await createMentorshipRequestAction({
-        mentorId,
-        objectif: objectif.trim(),
-        problematique: problematique.trim(),
-        duree: duree.trim(),
-        frequence: frequence.trim(),
-        format,
-        message: message.trim(),
-      });
+      const result = await createMentorshipRequestAction(parsed.data);
 
       if (!result.ok) {
         setErrorMessage(

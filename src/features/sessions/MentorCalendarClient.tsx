@@ -28,6 +28,13 @@ import {
   type AvailabilitySlotApiItem,
   type MentorshipSessionApiItem,
 } from "@/lib/actions/sessions";
+import { getFirstZodError } from "@/lib/schemas/common";
+import {
+  completeSessionSchema,
+  createSlotSchema,
+  rescheduleSessionSchema,
+  sessionVisualSchema,
+} from "@/lib/schemas/sessions";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { readVisualFileAsDataUrl } from "@/lib/utils/visual-upload";
 import { Button } from "@/components/ui/button";
@@ -121,25 +128,26 @@ export function MentorCalendarClient({
     e.preventDefault();
     setFeedback(null);
 
-    if (!isRecurring && !specificDate) {
+    const parsed = createSlotSchema.safeParse({
+      dayOfWeek: isRecurring ? dayOfWeek : undefined,
+      specificDate:
+        !isRecurring && specificDate
+          ? `${specificDate}T12:00:00.000Z`
+          : undefined,
+      startTime,
+      endTime,
+      isRecurring,
+    });
+    if (!parsed.success) {
       setFeedback({
         type: "error",
-        text: "Veuillez sélectionner une date spécifique pour un créneau ponctuel.",
+        text: getFirstZodError(parsed.error),
       });
       return;
     }
 
     startTransition(async () => {
-      const res = await createSlotAction({
-        dayOfWeek: isRecurring ? dayOfWeek : undefined,
-        specificDate:
-          !isRecurring && specificDate
-            ? new Date(`${specificDate}T00:00:00`).toISOString()
-            : undefined,
-        startTime,
-        endTime,
-        isRecurring,
-      });
+      const res = await createSlotAction(parsed.data);
 
       if (!res.ok || !res.data) {
         setFeedback({
@@ -199,7 +207,17 @@ export function MentorCalendarClient({
 
   function handleCompleteSession(sessionId: string) {
     setFeedback(null);
-    const notes = completeNotesMap[sessionId]?.trim() || undefined;
+    const parsed = completeSessionSchema.safeParse({
+      notes: completeNotesMap[sessionId],
+    });
+    if (!parsed.success) {
+      setFeedback({
+        type: "error",
+        text: getFirstZodError(parsed.error),
+      });
+      return;
+    }
+    const { notes } = parsed.data;
     startTransition(async () => {
       const res = await completeSessionAction(sessionId, notes);
       if (!res.ok) {
@@ -237,14 +255,23 @@ export function MentorCalendarClient({
 
   function handleSaveSessionVisual(sessionId: string, clear = false) {
     setFeedback(null);
-    startTransition(async () => {
-      const payload = clear
-        ? { imageUrl: null }
-        : visualBase64Input
-          ? { imageBase64: visualBase64Input }
-          : { imageUrl: visualUrlInput.trim() || null };
+    const rawPayload = clear
+      ? { imageUrl: null }
+      : visualBase64Input
+        ? { imageBase64: visualBase64Input }
+        : { imageUrl: visualUrlInput.trim() || null };
 
-      const res = await updateSessionVisualAction(sessionId, payload);
+    const parsed = sessionVisualSchema.safeParse(rawPayload);
+    if (!parsed.success) {
+      setFeedback({
+        type: "error",
+        text: getFirstZodError(parsed.error),
+      });
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await updateSessionVisualAction(sessionId, parsed.data);
       if (!res.ok || !res.data) {
         setFeedback({
           type: "error",
@@ -333,24 +360,29 @@ export function MentorCalendarClient({
 
     const startIso = new Date(`${rescheduleDate}T${rescheduleStart}:00`);
     const endIso = new Date(`${rescheduleDate}T${rescheduleEnd}:00`);
-    if (
-      Number.isNaN(startIso.getTime()) ||
-      Number.isNaN(endIso.getTime()) ||
-      endIso <= startIso
-    ) {
+    if (Number.isNaN(startIso.getTime()) || Number.isNaN(endIso.getTime())) {
       setFeedback({
         type: "error",
-        text: "L'heure de fin doit être postérieure à l'heure de début.",
+        text: "Merci de préciser une date et des horaires valides.",
+      });
+      return;
+    }
+
+    const parsed = rescheduleSessionSchema.safeParse({
+      dateDebut: startIso.toISOString(),
+      dateFin: endIso.toISOString(),
+      meetingUrl: rescheduleUrl,
+    });
+    if (!parsed.success) {
+      setFeedback({
+        type: "error",
+        text: getFirstZodError(parsed.error),
       });
       return;
     }
 
     startTransition(async () => {
-      const res = await rescheduleSessionAction(sessionId, {
-        dateDebut: startIso.toISOString(),
-        dateFin: endIso.toISOString(),
-        meetingUrl: rescheduleUrl.trim() || undefined,
-      });
+      const res = await rescheduleSessionAction(sessionId, parsed.data);
 
       if (!res.ok || !res.data) {
         setFeedback({

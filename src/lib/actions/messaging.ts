@@ -2,6 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { apiRequest } from "@/lib/api/server-client";
+import { getFirstZodError } from "@/lib/schemas/common";
+import {
+  sendMessageSchema,
+  startConversationSchema,
+} from "@/lib/schemas/messaging";
 
 export interface ConversationParticipant {
   id: string;
@@ -64,9 +69,14 @@ export async function startConversationAction(recipientId: string): Promise<{
   data?: { id: string };
   error?: string;
 }> {
+  const parsed = startConversationSchema.safeParse({ recipientId });
+  if (!parsed.success) {
+    return { ok: false, error: getFirstZodError(parsed.error) };
+  }
+
   const res = await apiRequest<{ id: string }>("/conversations", {
     method: "POST",
-    body: { recipientId },
+    body: { recipientId: parsed.data.recipientId },
   });
   if (!res.ok || !res.data) {
     return {
@@ -89,7 +99,7 @@ export async function getConversationMessagesAction(
   error?: string;
 }> {
   const res = await apiRequest<{ data: ChatMessageApiItem[] }>(
-    `/conversations/${conversationId}/messages`,
+    `/conversations/${encodeURIComponent(conversationId)}/messages`,
     { query: { page, limit: 50 } }
   );
   if (!res.ok || !res.data) {
@@ -234,13 +244,28 @@ export async function sendConversationMessageAction(
   data?: ChatMessageApiItem;
   error?: string;
 }> {
+  const parsed = sendMessageSchema.safeParse({
+    conversationId,
+    content,
+    attachments:
+      attachments && attachments.length > 0 ? attachments : undefined,
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: getFirstZodError(parsed.error, "Veuillez vérifier votre message."),
+    };
+  }
+
   const res = await apiRequest<ChatMessageApiItem>(
-    `/conversations/${conversationId}/messages`,
+    `/conversations/${encodeURIComponent(parsed.data.conversationId)}/messages`,
     {
       method: "POST",
       body: {
-        content,
-        ...(attachments && attachments.length > 0 ? { attachments } : {}),
+        content: parsed.data.content,
+        ...(parsed.data.attachments && parsed.data.attachments.length > 0
+          ? { attachments: parsed.data.attachments }
+          : {}),
       },
     }
   );
@@ -258,8 +283,11 @@ export async function sendConversationMessageAction(
 export async function markConversationReadAction(
   conversationId: string
 ): Promise<{ ok: boolean }> {
-  const res = await apiRequest(`/conversations/${conversationId}/read`, {
-    method: "PATCH",
-  });
+  const res = await apiRequest(
+    `/conversations/${encodeURIComponent(conversationId)}/read`,
+    {
+      method: "PATCH",
+    }
+  );
   return { ok: res.ok };
 }

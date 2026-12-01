@@ -19,6 +19,8 @@ import {
   type OpportunityCategoryValue,
   type OpportunityStatusValue,
 } from "@/lib/actions/catalogs";
+import { createOpportunitySchema } from "@/lib/schemas/catalogs";
+import { getFirstZodError } from "@/lib/schemas/common";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,31 +68,39 @@ export function OpportunityManagerClient({
   function handleCreate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setFeedback(null);
-    if (
-      !titre.trim() ||
-      !organisation.trim() ||
-      !description.trim() ||
-      !lienCandidature.trim() ||
-      !dateExpiration
-    ) {
+
+    const parsedExp = dateExpiration
+      ? new Date(`${dateExpiration}T23:59:59`)
+      : null;
+    if (!parsedExp || Number.isNaN(parsedExp.getTime())) {
       setFeedback({
         type: "error",
-        text: "Merci de remplir tous les champs obligatoires.",
+        text: "Veuillez indiquer une date limite valide.",
+      });
+      return;
+    }
+
+    const parsed = createOpportunitySchema.safeParse({
+      titre,
+      organisation,
+      categorie,
+      description,
+      localisation,
+      typeContrat,
+      lienCandidature,
+      dateExpiration: parsedExp.toISOString(),
+    });
+
+    if (!parsed.success) {
+      setFeedback({
+        type: "error",
+        text: getFirstZodError(parsed.error),
       });
       return;
     }
 
     startTransition(async () => {
-      const res = await createOpportunityAction({
-        titre: titre.trim(),
-        organisation: organisation.trim(),
-        categorie,
-        description: description.trim(),
-        localisation: localisation.trim() || undefined,
-        typeContrat: typeContrat.trim() || undefined,
-        lienCandidature: lienCandidature.trim(),
-        dateExpiration: new Date(`${dateExpiration}T23:59:59`).toISOString(),
-      });
+      const res = await createOpportunityAction(parsed.data);
 
       if (!res.ok || !res.data) {
         setFeedback({

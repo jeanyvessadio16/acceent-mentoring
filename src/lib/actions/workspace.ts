@@ -46,6 +46,8 @@ export interface WorkspaceSessionItem {
   titre: string;
   dateDebut: string;
   dateFin: string;
+  imageUrl?: string | null;
+  notes?: string | null;
   meetingUrl: string | null;
   status: string;
   menteeName: string;
@@ -214,6 +216,8 @@ interface MentorDashboardApiResponse {
     titre: string;
     dateDebut: string;
     dateFin: string;
+    imageUrl?: string | null;
+    notes?: string | null;
     meetingUrl: string | null;
     status: string;
     mentee?: {
@@ -226,6 +230,8 @@ interface MentorDashboardApiResponse {
     titre: string;
     dateDebut: string;
     dateFin: string;
+    imageUrl?: string | null;
+    notes?: string | null;
     meetingUrl: string | null;
     status: string;
     mentee?: {
@@ -261,6 +267,8 @@ interface ExpertDashboardApiResponse {
     titre: string;
     dateDebut: string;
     dateFin: string;
+    imageUrl?: string | null;
+    notes?: string | null;
     meetingUrl: string | null;
     status: string;
     mentee?: {
@@ -356,6 +364,8 @@ export async function getMentorWorkspaceDataAction(): Promise<MentorWorkspaceDat
     titre: string;
     dateDebut: string;
     dateFin: string;
+    imageUrl?: string | null;
+    notes?: string | null;
     meetingUrl: string | null;
     status: string;
     mentee?: { nom: string; prenom: string } | null;
@@ -364,6 +374,8 @@ export async function getMentorWorkspaceDataAction(): Promise<MentorWorkspaceDat
     titre: s.titre || "",
     dateDebut: s.dateDebut,
     dateFin: s.dateFin,
+    imageUrl: s.imageUrl || null,
+    notes: s.notes || null,
     meetingUrl: s.meetingUrl || null,
     status: s.status || "SCHEDULED",
     menteeName: s.mentee
@@ -439,6 +451,8 @@ export async function getExpertWorkspaceDataAction(): Promise<ExpertWorkspaceDat
     titre: s.titre || "",
     dateDebut: s.dateDebut,
     dateFin: s.dateFin,
+    imageUrl: s.imageUrl || null,
+    notes: s.notes || null,
     meetingUrl: s.meetingUrl || null,
     status: s.status || "SCHEDULED",
     menteeName: s.mentee
