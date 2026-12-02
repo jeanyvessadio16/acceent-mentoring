@@ -207,6 +207,8 @@ export interface MatchingRecommendationApiItem {
   prenom: string;
   email?: string;
   photoUrl: string | null;
+  pays?: string | null;
+  ville?: string | null;
   fonction: string;
   organisation: string;
   anneesExperience: number;
@@ -215,6 +217,14 @@ export interface MatchingRecommendationApiItem {
   langues: string[];
   typesMentoring: string;
   scoreTotal: number;
+  detailsScores?: {
+    expertiseScore: number;
+    objectiveScore: number;
+    sectorScore: number;
+    availabilityScore: number;
+    languageScore: number;
+    formatScore: number;
+  };
   justification: string;
 }
 

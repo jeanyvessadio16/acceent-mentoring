@@ -63,6 +63,7 @@ interface DashboardMentorRef {
   organisation: string | null;
   anneesExperience: number | null;
   expertises: string[] | null;
+  photoUrl?: string | null;
   isAvailable?: boolean | null;
   user?: {
     id: string;
@@ -138,6 +139,14 @@ interface BeneficiaryDashboardApiResponse {
   topRecommendations?: Array<{
     id: string;
     scoreTotal: number;
+    detailsScores?: {
+      expertiseScore: number;
+      objectiveScore: number;
+      sectorScore: number;
+      availabilityScore: number;
+      languageScore: number;
+      formatScore: number;
+    };
     justification: string;
     mentor: DashboardMentorRef | null;
   }>;
@@ -272,12 +281,14 @@ export async function getBeneficiaryDashboardAction(): Promise<BeneficiaryDashbo
           mentorId: m.mentor?.userId || "",
           nom: m.mentor?.user?.nom || "",
           prenom: m.mentor?.user?.prenom || "",
+          photoUrl: sanitizeExternalUrl(m.mentor?.photoUrl),
           fonction: m.mentor?.fonction || "",
           organisation: m.mentor?.organisation || "",
           expertises: m.mentor?.expertises || [],
           anneesExperience: m.mentor?.anneesExperience || 0,
           isAvailable: m.mentor?.isAvailable ?? true,
           scoreTotal: m.scoreTotal,
+          detailsScores: m.detailsScores,
           justification: m.justification,
         }))
       : (d.fallbackMentors || []).map((m) => ({
@@ -285,6 +296,7 @@ export async function getBeneficiaryDashboardAction(): Promise<BeneficiaryDashbo
           mentorId: m.userId,
           nom: m.user?.nom || "",
           prenom: m.user?.prenom || "",
+          photoUrl: sanitizeExternalUrl(m.photoUrl),
           fonction: m.fonction || "",
           organisation: m.organisation || "",
           expertises: m.expertises || [],

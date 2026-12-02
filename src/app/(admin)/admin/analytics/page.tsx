@@ -10,8 +10,12 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
-import { getAdminStatsAction } from "@/lib/actions/admin";
 import {
+  getAdminStatsAction,
+  getMatchingWeightsAction,
+} from "@/lib/actions/admin";
+import {
+  AdminMatchingWeightsCard,
   DemographicDistributionCard,
   PlatformAnalyticsCharts,
 } from "@/features/administration";
@@ -26,7 +30,10 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminAnalyticsPage() {
-  const stats = await getAdminStatsAction();
+  const [stats, matchingWeights] = await Promise.all([
+    getAdminStatsAction(),
+    getMatchingWeightsAction(),
+  ]);
 
   const kpiCards = [
     {
@@ -150,6 +157,9 @@ export default async function AdminAnalyticsPage() {
 
       {/* Données d'inclusion démographique */}
       <DemographicDistributionCard demographics={stats.demographics} />
+
+      {/* Configuration des pondérations du moteur de matching (F05) */}
+      <AdminMatchingWeightsCard initialWeights={matchingWeights} />
     </div>
   );
 }

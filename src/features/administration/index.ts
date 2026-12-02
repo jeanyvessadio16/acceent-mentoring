@@ -7,3 +7,4 @@ export { RecentActivityFeed } from "./RecentActivityFeed";
 export { QuickAdminActions } from "./QuickAdminActions";
 export { AdminUsersTable } from "./AdminUsersTable";
 export { PlatformAnalyticsCharts } from "./PlatformAnalyticsCharts";
+export { AdminMatchingWeightsCard } from "./AdminMatchingWeightsCard";

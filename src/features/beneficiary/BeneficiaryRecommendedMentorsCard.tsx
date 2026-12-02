@@ -9,6 +9,7 @@ import {
   RefreshCw,
   RotateCcw,
   Loader2,
+  Sparkles,
 } from "lucide-react";
 import {
   getMatchingRecommendationsAction,
@@ -17,6 +18,7 @@ import {
 } from "@/lib/actions/mentoring";
 import { getFirstZodError } from "@/lib/schemas/common";
 import { matchingFilterSchema } from "@/lib/schemas/mentoring";
+import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { ROUTES } from "@/lib/constants";
 import type { BeneficiaryDashboardData } from "@/types";
 import { Button } from "@/components/ui/button";
@@ -24,9 +26,11 @@ import { Input } from "@/components/ui/input";
 
 interface BeneficiaryRecommendedMentorsCardProps {
   mentors: BeneficiaryDashboardData["recommendedMentors"];
+  maxVisible?: number;
+  showCatalogLink?: boolean;
 }
 
-function mapRecommendations(
+export function mapRecommendationsToDashboardItems(
   items: MatchingRecommendationApiItem[]
 ): BeneficiaryDashboardData["recommendedMentors"] {
   return items.map((m) => ({
@@ -34,18 +38,22 @@ function mapRecommendations(
     mentorId: m.mentorId,
     nom: m.nom,
     prenom: m.prenom,
+    photoUrl: m.photoUrl,
     fonction: m.fonction,
     organisation: m.organisation,
     expertises: m.expertises ?? [],
     anneesExperience: m.anneesExperience ?? 0,
     isAvailable: true,
     scoreTotal: m.scoreTotal,
+    detailsScores: m.detailsScores,
     justification: m.justification,
   }));
 }
 
 export function BeneficiaryRecommendedMentorsCard({
   mentors: initialMentors,
+  maxVisible = 4,
+  showCatalogLink = true,
 }: BeneficiaryRecommendedMentorsCardProps) {
   const [mentors, setMentors] =
     useState<BeneficiaryDashboardData["recommendedMentors"]>(initialMentors);
@@ -83,7 +91,9 @@ export function BeneficiaryRecommendedMentorsCard({
         );
         return;
       }
-      setMentors(mapRecommendations(res.data).slice(0, 4));
+      setMentors(
+        mapRecommendationsToDashboardItems(res.data).slice(0, maxVisible)
+      );
       setHasFiltered(true);
     });
   }
@@ -106,7 +116,9 @@ export function BeneficiaryRecommendedMentorsCard({
         setErrorMessage(res.error ?? "Impossible d'actualiser la sélection.");
         return;
       }
-      setMentors(mapRecommendations(res.data).slice(0, 4));
+      setMentors(
+        mapRecommendationsToDashboardItems(res.data).slice(0, maxVisible)
+      );
       setHasFiltered(false);
     });
   }
@@ -114,9 +126,12 @@ export function BeneficiaryRecommendedMentorsCard({
   return (
     <div className="p-6 rounded-3xl bg-white border border-border/80 shadow-2xs space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-bold text-foreground">
-          Mentors conseillés pour vous
-        </h3>
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-secondary" />
+          <h3 className="text-base font-bold text-foreground">
+            Mentors recommandés pour vous
+          </h3>
+        </div>
 
         <div className="flex items-center gap-3">
           <button
@@ -145,13 +160,15 @@ export function BeneficiaryRecommendedMentorsCard({
             />
           </button>
 
-          <Link
-            href={ROUTES.BENEFICIARY.MENTORS}
-            className="text-xs font-semibold text-secondary hover:underline inline-flex items-center gap-1"
-          >
-            <span>Tous les mentors</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          {showCatalogLink && (
+            <Link
+              href={ROUTES.BENEFICIARY.MENTORS}
+              className="text-xs font-semibold text-secondary hover:underline inline-flex items-center gap-1"
+            >
+              <span>Tous les mentors</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
         </div>
       </div>
 
@@ -248,8 +265,9 @@ export function BeneficiaryRecommendedMentorsCard({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {mentors.slice(0, 4).map((mentor) => {
+          {mentors.slice(0, maxVisible).map((mentor) => {
             const initials = `${mentor.prenom?.[0] || ""}${mentor.nom?.[0] || "M"}`.toUpperCase();
+            const safePhoto = sanitizeExternalUrl(mentor.photoUrl);
 
             return (
               <div
@@ -258,9 +276,18 @@ export function BeneficiaryRecommendedMentorsCard({
               >
                 <div className="space-y-2.5">
                   <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-full bg-primary text-white font-bold text-xs flex items-center justify-center shrink-0">
-                      {initials}
-                    </div>
+                    {safePhoto ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={safePhoto}
+                        alt={`${mentor.prenom} ${mentor.nom}`}
+                        className="w-10 h-10 rounded-full object-cover shrink-0 border border-border"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-primary text-white font-bold text-xs flex items-center justify-center shrink-0">
+                        {initials}
+                      </div>
+                    )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-sm font-bold text-foreground truncate">
@@ -278,6 +305,27 @@ export function BeneficiaryRecommendedMentorsCard({
                       </p>
                     </div>
                   </div>
+
+                  {/* Justification explicite exigée par le cahier des charges (F05 — p. 9) */}
+                  {mentor.justification && (
+                    <p className="text-[11px] leading-relaxed font-medium text-secondary bg-secondary/5 border border-secondary/15 rounded-xl px-3 py-2">
+                      {mentor.justification}
+                    </p>
+                  )}
+
+                  {mentor.detailsScores && (
+                    <div className="flex flex-wrap gap-1 text-[10px] text-muted-foreground">
+                      <span className="px-2 py-0.5 rounded-md bg-white border border-border">
+                        Expertise {mentor.detailsScores.expertiseScore}%
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-white border border-border">
+                        Objectif {mentor.detailsScores.objectiveScore}%
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-white border border-border">
+                        Secteur {mentor.detailsScores.sectorScore}%
+                      </span>
+                    </div>
+                  )}
 
                   {mentor.expertises.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">

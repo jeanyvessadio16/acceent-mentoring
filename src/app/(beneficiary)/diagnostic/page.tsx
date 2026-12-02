@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { DiagnosticWizard } from "@/features/diagnosis/DiagnosticWizard";
-import { getMyDiagnosticAction } from "@/lib/actions/diagnostic";
+import {
+  getDiagnosticRecommendationsAction,
+  getMyDiagnosticAction,
+} from "@/lib/actions/diagnostic";
 
 export const instant = false;
 
@@ -12,10 +15,16 @@ export const metadata: Metadata = {
 
 export default async function DiagnosticPage() {
   const existingDiagnostic = await getMyDiagnosticAction();
+  const initialRecommendations = existingDiagnostic?.isCompleted
+    ? await getDiagnosticRecommendationsAction()
+    : [];
 
   return (
     <div className="max-w-3xl mx-auto py-2">
-      <DiagnosticWizard initialDiagnostic={existingDiagnostic} />
+      <DiagnosticWizard
+        initialDiagnostic={existingDiagnostic}
+        initialRecommendations={initialRecommendations}
+      />
     </div>
   );
 }

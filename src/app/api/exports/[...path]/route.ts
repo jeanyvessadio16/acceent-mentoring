@@ -41,6 +41,15 @@ export async function GET(
     upstreamParams.set("format", format);
   }
 
+  if (joinedPath === "admin/exports/users") {
+    for (const filterKey of ["role", "status", "inclusion", "search"]) {
+      const val = request.nextUrl.searchParams.get(filterKey)?.trim();
+      if (val && val !== "ALL") {
+        upstreamParams.set(filterKey, val.slice(0, 120));
+      }
+    }
+  }
+
   const qs = upstreamParams.toString();
   const upstreamUrl = `${getApiBaseUrl()}/${joinedPath}${qs ? `?${qs}` : ""}`;
 

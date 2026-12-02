@@ -270,64 +270,14 @@ export function AdminUsersTable({
     });
   };
 
-  // Export CSV sécurisé contre l'injection de formules tableur
-  const escapeCsvCell = (raw: string | number | null | undefined): string => {
-    const str = raw == null ? "" : String(raw);
-    const trimmed = str.trimStart();
-    const safeFormula =
-      trimmed.startsWith("=") ||
-      trimmed.startsWith("+") ||
-      trimmed.startsWith("-") ||
-      trimmed.startsWith("@")
-        ? `'${str}`
-        : str;
-    return `"${safeFormula.replace(/"/g, '""')}"`;
-  };
-
-  const handleExportCSV = () => {
-    const headers = [
-      "ID",
-      "Prénom",
-      "Nom",
-      "Email",
-      "Téléphone",
-      "Rôle",
-      "Statut Compte",
-      "Âge",
-      "Sexe",
-      "Milieu Résidence",
-      "Situation Handicap (SDH)",
-      "Pays",
-      "Date Inscription",
-    ];
-
-    const rows = filteredUsers.map((u) => [
-      escapeCsvCell(u.id),
-      escapeCsvCell(u.prenom),
-      escapeCsvCell(u.nom),
-      escapeCsvCell(u.email),
-      escapeCsvCell(u.telephone),
-      escapeCsvCell(u.role),
-      escapeCsvCell(u.statutCompte),
-      escapeCsvCell(u.age ?? ""),
-      escapeCsvCell(u.sexe || ""),
-      escapeCsvCell(u.milieuResidence || ""),
-      escapeCsvCell(u.situationHandicap ? "Oui" : "Non"),
-      escapeCsvCell(u.pays),
-      escapeCsvCell(u.createdAt ? new Date(u.createdAt).toISOString() : ""),
-    ]);
-
-    const csvContent =
-      "\uFEFF" +
-      [headers.join(";"), ...rows.map((row) => row.join(";"))].join("\n");
-
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `utilisateurs_acceent_${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+  // Construction de l'URL d'export brandé ACCEENT (Excel / PDF) avec filtres actifs
+  const buildUsersExportHref = (format: "xlsx" | "pdf"): string => {
+    const params = new URLSearchParams({ format });
+    if (selectedRole !== "ALL") params.set("role", selectedRole);
+    if (selectedStatus !== "ALL") params.set("status", selectedStatus);
+    if (selectedInclusion !== "ALL") params.set("inclusion", selectedInclusion);
+    if (searchTerm.trim()) params.set("search", searchTerm.trim());
+    return `/api/exports/admin/exports/users?${params.toString()}`;
   };
 
   // Badge du rôle
@@ -594,16 +544,23 @@ export function AdminUsersTable({
             <option value="SDH">Handicap (SDH) uniquement</option>
           </select>
 
-          {/* Bouton Export CSV */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportCSV}
-            className="text-xs gap-1.5 h-9 rounded-lg"
+          {/* Boutons d'export brandés ACCEENT (Excel & PDF) */}
+          <a
+            href={buildUsersExportHref("xlsx")}
+            download
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs font-semibold bg-secondary text-white hover:bg-secondary/90 shadow-2xs transition-colors"
           >
             <Download className="h-3.5 w-3.5" />
-            Exporter CSV
-          </Button>
+            <span>Excel</span>
+          </a>
+          <a
+            href={buildUsersExportHref("pdf")}
+            download
+            className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg text-xs font-semibold border border-primary/25 bg-white text-primary hover:bg-primary/5 transition-colors"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>PDF</span>
+          </a>
         </div>
       </div>
 

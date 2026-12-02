@@ -19,6 +19,15 @@ export interface DiagnosticFormData {
   preferenceMentoring: string;
 }
 
+export interface DiagnosticDetailScores {
+  expertiseScore: number;
+  objectiveScore: number;
+  sectorScore: number;
+  availabilityScore: number;
+  languageScore: number;
+  formatScore: number;
+}
+
 export interface DiagnosticRecommendation {
   mentorId: string;
   mentorProfileId: string;
@@ -32,6 +41,7 @@ export interface DiagnosticRecommendation {
   expertises: string[];
   secteurs: string[];
   scoreTotal: number;
+  detailsScores?: DiagnosticDetailScores;
   justification: string;
 }
 

@@ -338,12 +338,21 @@ export interface BeneficiaryDashboardData {
     mentorId: string;
     nom: string;
     prenom: string;
+    photoUrl?: string | null;
     fonction: string;
     organisation: string;
     expertises: string[];
     anneesExperience: number;
     isAvailable: boolean;
     scoreTotal?: number;
+    detailsScores?: {
+      expertiseScore: number;
+      objectiveScore: number;
+      sectorScore: number;
+      availabilityScore: number;
+      languageScore: number;
+      formatScore: number;
+    };
     justification?: string;
   }>;
   recommendedOpportunities?: Array<{

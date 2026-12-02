@@ -694,3 +694,80 @@ export async function getRecentAdminActivitiesAction(): Promise<
     };
   });
 }
+
+export interface MatchingWeightsConfig {
+  expertiseWeight: number;
+  objectiveWeight: number;
+  sectorWeight: number;
+  availabilityWeight: number;
+  languageWeight: number;
+  formatWeight: number;
+  isDefault?: boolean;
+  updatedAt?: string;
+}
+
+const DEFAULT_MATCHING_WEIGHTS: MatchingWeightsConfig = {
+  expertiseWeight: 0.3,
+  objectiveWeight: 0.25,
+  sectorWeight: 0.15,
+  availabilityWeight: 0.1,
+  languageWeight: 0.1,
+  formatWeight: 0.1,
+  isDefault: true,
+};
+
+/**
+ * Server Action : Consulte les pondérations du moteur de matching via `GET /admin/matching-weights` (F05)
+ */
+export async function getMatchingWeightsAction(): Promise<MatchingWeightsConfig> {
+  const res = await apiRequest<MatchingWeightsConfig>("/admin/matching-weights");
+  if (!res.ok || !res.data) {
+    return DEFAULT_MATCHING_WEIGHTS;
+  }
+  return {
+    expertiseWeight: res.data.expertiseWeight ?? 0.3,
+    objectiveWeight: res.data.objectiveWeight ?? 0.25,
+    sectorWeight: res.data.sectorWeight ?? 0.15,
+    availabilityWeight: res.data.availabilityWeight ?? 0.1,
+    languageWeight: res.data.languageWeight ?? 0.1,
+    formatWeight: res.data.formatWeight ?? 0.1,
+    isDefault: res.data.isDefault,
+    updatedAt: res.data.updatedAt,
+  };
+}
+
+/**
+ * Server Action : Met à jour les pondérations du moteur de matching via `PATCH /admin/matching-weights` (F05)
+ */
+export async function updateMatchingWeightsAction(dto: {
+  expertiseWeight: number;
+  objectiveWeight: number;
+  sectorWeight: number;
+  availabilityWeight: number;
+  languageWeight: number;
+  formatWeight: number;
+}): Promise<{ ok: boolean; error?: string }> {
+  const res = await apiRequest<MatchingWeightsConfig>(
+    "/admin/matching-weights",
+    {
+      method: "PATCH",
+      body: dto,
+    }
+  );
+
+  if (!res.ok) {
+    return {
+      ok: false,
+      error:
+        res.error ||
+        "Impossible de mettre à jour les pondérations du moteur de matching.",
+    };
+  }
+
+  revalidatePath("/admin/analytics");
+  revalidatePath("/dashboard/beneficiaire");
+  revalidatePath("/beneficiary/mentors");
+  revalidatePath("/diagnostic");
+
+  return { ok: true };
+}
