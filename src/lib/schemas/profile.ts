@@ -220,3 +220,18 @@ export const profilePrivacySchema = z
   );
 
 export type ProfilePrivacyFormData = z.infer<typeof profilePrivacySchema>;
+
+export const deleteAccountConfirmSchema = z.object({
+  confirmation: z
+    .string({
+      message: "Veuillez saisir SUPPRIMER pour confirmer la suppression.",
+    })
+    .trim()
+    .refine((val) => val.toUpperCase() === "SUPPRIMER", {
+      message: "Veuillez saisir SUPPRIMER pour confirmer la suppression.",
+    }),
+});
+
+export type DeleteAccountConfirmData = z.infer<
+  typeof deleteAccountConfirmSchema
+>;

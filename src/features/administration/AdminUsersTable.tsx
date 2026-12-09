@@ -28,6 +28,7 @@ import {
   updateUserStatusAction,
   type AdminAssignableRole,
 } from "@/lib/actions/admin";
+import { AdminUserRoleForm } from "@/components/forms/AdminUserRoleForm";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -54,7 +55,6 @@ export function AdminUsersTable({
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [selectedInclusion, setSelectedInclusion] = useState<string>("ALL");
   const [selectedUser, setSelectedUser] = useState<RealDatabaseUser | null>(null);
-  const [editingRole, setEditingRole] = useState<AdminAssignableRole>("BENEFICIAIRE");
   const [confirmDeleteUserId, setConfirmDeleteUserId] = useState<string | null>(
     null
   );
@@ -71,7 +71,6 @@ export function AdminUsersTable({
     startWithDeleteConfirm = false
   ) => {
     setSelectedUser(user);
-    setEditingRole((user.role as AdminAssignableRole) || "BENEFICIAIRE");
     setConfirmDeleteUserId(startWithDeleteConfirm ? user.id : null);
   };
 
@@ -969,40 +968,20 @@ export function AdminUsersTable({
                 </div>
               </div>
 
-              {/* Attribution de rôle (F16) */}
+              {/* Attribution de rôle */}
               <div className="p-3.5 rounded-xl bg-slate-50 border border-border space-y-2">
                 <h4 className="font-semibold text-[11px] uppercase tracking-wider text-slate-500">
                   Gestion du rôle
                 </h4>
-                <div className="flex items-center gap-2">
-                  <select
-                    aria-label="Nouveau rôle utilisateur"
-                    value={editingRole}
-                    onChange={(e) =>
-                      setEditingRole(e.target.value as AdminAssignableRole)
-                    }
-                    className="flex-1 h-9 rounded-xl border border-border bg-white px-3 text-xs text-foreground focus:outline-none focus:border-primary"
-                  >
-                    <option value="BENEFICIAIRE">Bénéficiaire</option>
-                    <option value="MENTOR">Mentor</option>
-                    <option value="EXPERT">Expert</option>
-                    <option value="PARTENAIRE">Partenaire</option>
-                    <option value="ADMIN">Administrateur</option>
-                  </select>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={
-                      isPending || editingRole === selectedUser.role
-                    }
-                    onClick={() =>
-                      handleRoleChange(selectedUser.id, editingRole)
-                    }
-                    className="h-9 px-3 rounded-xl text-xs"
-                  >
-                    Enregistrer le rôle
-                  </Button>
-                </div>
+                <AdminUserRoleForm
+                  key={`${selectedUser.id}-${selectedUser.role}`}
+                  userId={selectedUser.id}
+                  currentRole={
+                    (selectedUser.role as AdminAssignableRole) || "BENEFICIAIRE"
+                  }
+                  isSubmitting={isPending}
+                  onSubmitRole={handleRoleChange}
+                />
               </div>
 
               {/* Suppression définitive du compte (F16) */}

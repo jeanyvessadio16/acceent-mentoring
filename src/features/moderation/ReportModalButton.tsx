@@ -1,17 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { CheckCircle2, Flag, History, Loader2, X } from "lucide-react";
+import { Flag, History, Loader2, X } from "lucide-react";
 
 import {
-  createReportAction,
   listMyReportsAction,
   type ReportApiItem,
 } from "@/lib/actions/catalogs";
-import { createReportSchema } from "@/lib/schemas/catalogs";
-import { getFirstZodError } from "@/lib/schemas/common";
+import { ReportForm } from "@/components/forms/ReportForm";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 
 const REPORT_STATUS_LABELS: Record<string, string> = {
   PENDING: "En attente",
@@ -36,9 +33,7 @@ export function ReportModalButton({
   const [open, setOpen] = useState(false);
   const [activeView, setActiveView] = useState<"create" | "history">("create");
   const [myReports, setMyReports] = useState<ReportApiItem[]>([]);
-  const [motif, setMotif] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function handleShowHistory() {
@@ -54,39 +49,6 @@ export function ReportModalButton({
     });
   }
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    const parsed = createReportSchema.safeParse({
-      reportedUserId,
-      targetType,
-      targetId,
-      motif,
-    });
-    if (!parsed.success) {
-      setErrorMessage(getFirstZodError(parsed.error));
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await createReportAction(parsed.data);
-
-      if (!res.ok) {
-        setErrorMessage(
-          res.error ?? "Impossible d'envoyer ce signalement."
-        );
-        return;
-      }
-
-      setSuccessMessage(
-        "Signalement transmis à l'équipe de modération ACCEENT."
-      );
-      setMotif("");
-    });
-  }
-
   return (
     <>
       <button
@@ -95,7 +57,6 @@ export function ReportModalButton({
           setOpen(true);
           setActiveView("create");
           setErrorMessage(null);
-          setSuccessMessage(null);
         }}
         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border border-border text-muted-foreground hover:text-red-600 hover:border-red-200 transition-colors"
       >
@@ -212,55 +173,12 @@ export function ReportModalButton({
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="report-motif">Motif du signalement *</Label>
-                  <textarea
-                    id="report-motif"
-                    value={motif}
-                    onChange={(e) => setMotif(e.target.value)}
-                    rows={4}
-                    required
-                    placeholder="Décrivez précisément la situation observée..."
-                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
-                  />
-                </div>
-
-                {errorMessage && (
-                  <p className="text-xs font-medium text-red-600">
-                    {errorMessage}
-                  </p>
-                )}
-
-                {successMessage && (
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-700 flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>{successMessage}</span>
-                  </div>
-                )}
-
-                <div className="flex justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setOpen(false)}
-                    className="rounded-full"
-                  >
-                    Fermer
-                  </Button>
-                  <Button
-                    type="submit"
-                    variant="destructive"
-                    disabled={isPending}
-                    className="rounded-full"
-                  >
-                    {isPending && (
-                      <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                    )}
-                    Envoyer le signalement
-                  </Button>
-                </div>
-              </form>
+              <ReportForm
+                reportedUserId={reportedUserId}
+                targetType={targetType}
+                targetId={targetId}
+                onCancel={() => setOpen(false)}
+              />
             )}
           </div>
         </div>

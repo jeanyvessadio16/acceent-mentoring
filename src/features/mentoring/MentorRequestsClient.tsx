@@ -1,25 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import {
-  CheckCircle2,
-  Clock,
-  HelpCircle,
-  Loader2,
-  MessageSquare,
-  XCircle,
-} from "lucide-react";
+import { useState } from "react";
+import { Clock, MessageSquare } from "lucide-react";
 
-import {
-  respondMentorshipRequestAction,
-  type MentorshipRequestApiItem,
-} from "@/lib/actions/mentoring";
-import { getFirstZodError } from "@/lib/schemas/common";
-import { respondMentorshipRequestSchema } from "@/lib/schemas/mentoring";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import type { MentorshipRequestApiItem } from "@/lib/actions/mentoring";
+import { RespondMentorshipRequestForm } from "@/components/forms/RespondMentorshipRequestForm";
 
 interface MentorRequestsClientProps {
   initialRequests: MentorshipRequestApiItem[];
@@ -51,93 +36,40 @@ const STATUS_BADGES: Record<string, { label: string; className: string }> = {
 export function MentorRequestsClient({
   initialRequests,
 }: MentorRequestsClientProps) {
-  const router = useRouter();
   const [requests, setRequests] =
     useState<MentorshipRequestApiItem[]>(initialRequests);
   const [filterStatus, setFilterStatus] = useState<string>("ALL");
-  const [responseMap, setResponseMap] = useState<Record<string, string>>({});
-  const [programTitleMap, setProgramTitleMap] = useState<
-    Record<string, string>
-  >({});
-  const [activeId, setActiveId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
-  const [isPending, startTransition] = useTransition();
 
   const filteredRequests =
     filterStatus === "ALL"
       ? requests
       : requests.filter((req) => req.status === filterStatus);
 
-  function handleRespond(
-    req: MentorshipRequestApiItem,
-    action: "ACCEPT" | "REJECT" | "CLARIFY"
+  function handleResponded(
+    requestId: string,
+    action: "ACCEPT" | "REJECT" | "CLARIFY",
+    responseMessage?: string
   ) {
-    setFeedback(null);
-    const parsed = respondMentorshipRequestSchema.safeParse({
-      action,
-      responseMessage: responseMap[req.id],
-      programTitle: programTitleMap[req.id],
-    });
-    if (!parsed.success) {
-      setFeedback({
-        type: "error",
-        text: getFirstZodError(parsed.error),
-      });
-      return;
-    }
-
-    setActiveId(req.id);
-    const { responseMessage, programTitle } = parsed.data;
-
-    startTransition(async () => {
-      const result = await respondMentorshipRequestAction(req.id, {
-        action,
-        responseMessage,
-        programTitle,
-      });
-
-      setActiveId(null);
-
-      if (!result.ok) {
-        setFeedback({
-          type: "error",
-          text:
-            result.error ?? "Impossible de traiter cette demande de mentoring.",
-        });
-        return;
-      }
-
-      setRequests((prev) =>
-        prev.map((item) => {
-          if (item.id !== req.id) return item;
-          return {
-            ...item,
-            status:
-              action === "ACCEPT"
-                ? "ACCEPTED"
-                : action === "REJECT"
-                  ? "REJECTED"
-                  : "PENDING",
-            responseMessage: responseMessage ?? item.responseMessage,
-            respondedAt: new Date().toISOString(),
-          };
-        })
-      );
-
-      setFeedback({
-        type: "success",
-        text:
-          action === "ACCEPT"
-            ? "Demande acceptée ! Le parcours d'accompagnement a été créé."
-            : action === "REJECT"
-              ? "Demande refusée et notification envoyée au bénéficiaire."
-              : "Demande de précisions transmise au bénéficiaire.",
-      });
-      router.refresh();
-    });
+    setRequests((prev) =>
+      prev.map((item) => {
+        if (item.id !== requestId) return item;
+        return {
+          ...item,
+          status:
+            action === "ACCEPT"
+              ? "ACCEPTED"
+              : action === "REJECT"
+                ? "REJECTED"
+                : "PENDING",
+          responseMessage: responseMessage ?? item.responseMessage,
+          respondedAt: new Date().toISOString(),
+        };
+      })
+    );
   }
 
   return (
@@ -205,7 +137,6 @@ export function MentorRequestsClient({
               ? `${req.mentee.prenom} ${req.mentee.nom}`.trim()
               : "Bénéficiaire";
             const badge = STATUS_BADGES[req.status] ?? STATUS_BADGES.PENDING;
-            const isLoadingThis = isPending && activeId === req.id;
 
             return (
               <div
@@ -266,89 +197,12 @@ export function MentorRequestsClient({
                 )}
 
                 {req.status === "PENDING" && (
-                  <div className="pt-2 border-t border-border/70 space-y-3">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div className="space-y-1">
-                        <Label
-                          htmlFor={`title-${req.id}`}
-                          className="text-xs font-semibold"
-                        >
-                          Titre du parcours (si acceptée)
-                        </Label>
-                        <Input
-                          id={`title-${req.id}`}
-                          value={programTitleMap[req.id] ?? ""}
-                          onChange={(e) =>
-                            setProgramTitleMap((prev) => ({
-                              ...prev,
-                              [req.id]: e.target.value,
-                            }))
-                          }
-                          placeholder={`Parcours : ${req.objectif}`}
-                          className="h-9 rounded-xl text-xs"
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label
-                          htmlFor={`resp-${req.id}`}
-                          className="text-xs font-semibold"
-                        >
-                          Message / précision au bénéficiaire
-                        </Label>
-                        <Input
-                          id={`resp-${req.id}`}
-                          value={responseMap[req.id] ?? ""}
-                          onChange={(e) =>
-                            setResponseMap((prev) => ({
-                              ...prev,
-                              [req.id]: e.target.value,
-                            }))
-                          }
-                          placeholder="Ex : Ravi de vous accompagner, réservons un premier créneau..."
-                          className="h-9 rounded-xl text-xs"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isLoadingThis}
-                        onClick={() => handleRespond(req, "CLARIFY")}
-                        className="rounded-full text-xs"
-                      >
-                        <HelpCircle className="h-3.5 w-3.5 mr-1.5" />
-                        Demander des précisions
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        disabled={isLoadingThis}
-                        onClick={() => handleRespond(req, "REJECT")}
-                        className="rounded-full text-xs"
-                      >
-                        <XCircle className="h-3.5 w-3.5 mr-1.5" />
-                        Refuser
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={isLoadingThis}
-                        onClick={() => handleRespond(req, "ACCEPT")}
-                        className="rounded-full text-xs"
-                      >
-                        {isLoadingThis ? (
-                          <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                        ) : (
-                          <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
-                        )}
-                        Accepter et ouvrir le parcours
-                      </Button>
-                    </div>
-                  </div>
+                  <RespondMentorshipRequestForm
+                    requestId={req.id}
+                    requestObjectif={req.objectif}
+                    onResponded={handleResponded}
+                    onFeedback={setFeedback}
+                  />
                 )}
               </div>
             );

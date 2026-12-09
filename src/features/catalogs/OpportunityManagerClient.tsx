@@ -6,40 +6,24 @@ import {
   Briefcase,
   Building2,
   ExternalLink,
-  Loader2,
   Plus,
   Trash2,
 } from "lucide-react";
 
 import {
-  createOpportunityAction,
   deleteOpportunityAction,
   updateOpportunityAction,
   type OpportunityApiItem,
-  type OpportunityCategoryValue,
   type OpportunityStatusValue,
 } from "@/lib/actions/catalogs";
-import { createOpportunitySchema } from "@/lib/schemas/catalogs";
-import { getFirstZodError } from "@/lib/schemas/common";
+import { CreateOpportunityForm } from "@/components/forms/CreateOpportunityForm";
+import { formatOpportunityCategory } from "@/lib/utils/display-labels";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 interface OpportunityManagerClientProps {
   initialOpportunities: OpportunityApiItem[];
 }
-
-const CATEGORIES: OpportunityCategoryValue[] = [
-  "EMPLOI",
-  "STAGE",
-  "FORMATION",
-  "CONCOURS",
-  "BOURSE",
-  "FINANCEMENT",
-  "APPEL_PROJETS",
-  "EVENEMENT",
-];
 
 export function OpportunityManagerClient({
   initialOpportunities,
@@ -49,83 +33,11 @@ export function OpportunityManagerClient({
     useState<OpportunityApiItem[]>(initialOpportunities);
   const [showCreateForm, setShowCreateForm] = useState(false);
 
-  const [titre, setTitre] = useState("");
-  const [organisation, setOrganisation] = useState("");
-  const [categorie, setCategorie] =
-    useState<OpportunityCategoryValue>("EMPLOI");
-  const [description, setDescription] = useState("");
-  const [localisation, setLocalisation] = useState("");
-  const [typeContrat, setTypeContrat] = useState("");
-  const [lienCandidature, setLienCandidature] = useState("");
-  const [dateExpiration, setDateExpiration] = useState("");
-
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
   const [isPending, startTransition] = useTransition();
-
-  function handleCreate(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setFeedback(null);
-
-    const parsedExp = dateExpiration
-      ? new Date(`${dateExpiration}T23:59:59`)
-      : null;
-    if (!parsedExp || Number.isNaN(parsedExp.getTime())) {
-      setFeedback({
-        type: "error",
-        text: "Veuillez indiquer une date limite valide.",
-      });
-      return;
-    }
-
-    const parsed = createOpportunitySchema.safeParse({
-      titre,
-      organisation,
-      categorie,
-      description,
-      localisation,
-      typeContrat,
-      lienCandidature,
-      dateExpiration: parsedExp.toISOString(),
-    });
-
-    if (!parsed.success) {
-      setFeedback({
-        type: "error",
-        text: getFirstZodError(parsed.error),
-      });
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await createOpportunityAction(parsed.data);
-
-      if (!res.ok || !res.data) {
-        setFeedback({
-          type: "error",
-          text: res.error ?? "Impossible de publier cette opportunité.",
-        });
-        return;
-      }
-
-      setOpportunities((prev) => [res.data!, ...prev]);
-      setTitre("");
-      setOrganisation("");
-      setDescription("");
-      setLocalisation("");
-      setTypeContrat("");
-      setLienCandidature("");
-      setDateExpiration("");
-      setShowCreateForm(false);
-      setFeedback({
-        type: "success",
-        text: "Opportunité publiée avec succès.",
-      });
-      router.refresh();
-    });
-  }
 
   function handleStatusChange(id: string, status: OpportunityStatusValue) {
     setFeedback(null);
@@ -188,130 +100,14 @@ export function OpportunityManagerClient({
       )}
 
       {showCreateForm && (
-        <form
-          onSubmit={handleCreate}
-          className="bg-white rounded-3xl border border-border p-6 shadow-xs space-y-4"
-        >
-          <h2 className="text-base font-bold text-foreground">
-            Publier une nouvelle opportunité
-          </h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="opp-title">Titre *</Label>
-              <Input
-                id="opp-title"
-                value={titre}
-                onChange={(e) => setTitre(e.target.value)}
-                required
-                className="rounded-xl"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="opp-org">Organisation *</Label>
-              <Input
-                id="opp-org"
-                value={organisation}
-                onChange={(e) => setOrganisation(e.target.value)}
-                required
-                className="rounded-xl"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="opp-cat">Catégorie *</Label>
-              <select
-                id="opp-cat"
-                value={categorie}
-                onChange={(e) =>
-                  setCategorie(e.target.value as OpportunityCategoryValue)
-                }
-                className="h-9 w-full rounded-xl border border-input bg-white px-3 text-sm"
-              >
-                {CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="opp-exp">Date limite *</Label>
-              <Input
-                id="opp-exp"
-                type="date"
-                value={dateExpiration}
-                onChange={(e) => setDateExpiration(e.target.value)}
-                required
-                className="rounded-xl"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="opp-loc">Localisation</Label>
-              <Input
-                id="opp-loc"
-                value={localisation}
-                onChange={(e) => setLocalisation(e.target.value)}
-                placeholder="Ex : Dakar, Sénégal / À distance"
-                className="rounded-xl"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="opp-contract">Type de contrat / format</Label>
-              <Input
-                id="opp-contract"
-                value={typeContrat}
-                onChange={(e) => setTypeContrat(e.target.value)}
-                placeholder="Ex : CDI, Stage 6 mois, Subvention"
-                className="rounded-xl"
-              />
-            </div>
-
-            <div className="md:col-span-2 space-y-1.5">
-              <Label htmlFor="opp-url">Lien de candidature *</Label>
-              <Input
-                id="opp-url"
-                type="url"
-                value={lienCandidature}
-                onChange={(e) => setLienCandidature(e.target.value)}
-                placeholder="https://..."
-                required
-                className="rounded-xl"
-              />
-            </div>
-
-            <div className="md:col-span-2 space-y-1.5">
-              <Label htmlFor="opp-desc">Description *</Label>
-              <textarea
-                id="opp-desc"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={3}
-                required
-                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setShowCreateForm(false)}
-              className="rounded-full"
-            >
-              Annuler
-            </Button>
-            <Button type="submit" disabled={isPending} className="rounded-full">
-              {isPending && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
-              Publier l&apos;opportunité
-            </Button>
-          </div>
-        </form>
+        <CreateOpportunityForm
+          onCreated={(item) => {
+            setOpportunities((prev) => [item, ...prev]);
+            setShowCreateForm(false);
+          }}
+          onCancel={() => setShowCreateForm(false)}
+          onFeedback={setFeedback}
+        />
       )}
 
       {opportunities.length === 0 ? (
@@ -340,7 +136,7 @@ export function OpportunityManagerClient({
                       {opp.titre}
                     </h3>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-secondary/10 text-secondary">
-                      {opp.categorie}
+                      {formatOpportunityCategory(opp.categorie)}
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground flex items-center gap-1.5">

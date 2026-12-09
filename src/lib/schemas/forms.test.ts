@@ -13,6 +13,7 @@ import {
   createResourceSchema,
   createSlotSchema,
   createTaskSchema,
+  deleteAccountConfirmSchema,
   diagnosticSchema,
   matchingWeightsSchema,
   mentorSearchFilterSchema,
@@ -287,5 +288,22 @@ describe("messaging & admin schemas", () => {
         role: "MENTOR",
       }).success
     ).toBe(true);
+  });
+});
+
+describe("deleteAccountConfirmSchema", () => {
+  it("accepte SUPPRIMER (insensible à la casse/espaces) et rejette toute autre saisie", () => {
+    expect(
+      deleteAccountConfirmSchema.safeParse({ confirmation: "SUPPRIMER" }).success
+    ).toBe(true);
+    expect(
+      deleteAccountConfirmSchema.safeParse({ confirmation: "  supprimer  " }).success
+    ).toBe(true);
+    expect(
+      deleteAccountConfirmSchema.safeParse({ confirmation: "" }).success
+    ).toBe(false);
+    expect(
+      deleteAccountConfirmSchema.safeParse({ confirmation: "CONFIRMER" }).success
+    ).toBe(false);
   });
 });

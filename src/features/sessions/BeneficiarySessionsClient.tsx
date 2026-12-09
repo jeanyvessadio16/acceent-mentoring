@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   Calendar,
   ExternalLink,
-  MessageSquare,
   RefreshCw,
   Star,
   Video,
@@ -15,19 +14,12 @@ import {
 import { syncSingleSessionCalendarAction } from "@/lib/actions/google-calendar";
 import {
   cancelSessionAction,
-  rescheduleSessionAction,
-  submitSessionFeedbackAction,
   type MentorshipSessionApiItem,
 } from "@/lib/actions/sessions";
-import { getFirstZodError } from "@/lib/schemas/common";
-import {
-  rescheduleSessionSchema,
-  sessionFeedbackSchema,
-} from "@/lib/schemas/sessions";
+import { RescheduleSessionForm } from "@/components/forms/RescheduleSessionForm";
+import { SessionFeedbackForm } from "@/components/forms/SessionFeedbackForm";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { SessionsScheduleCalendar } from "./SessionsScheduleCalendar";
 
 interface BeneficiarySessionsClientProps {
@@ -63,11 +55,6 @@ export function BeneficiarySessionsClient({
   const [rescheduleTargetId, setRescheduleTargetId] = useState<string | null>(
     null
   );
-  const [rescheduleDate, setRescheduleDate] = useState("");
-  const [rescheduleStart, setRescheduleStart] = useState("10:00");
-  const [rescheduleEnd, setRescheduleEnd] = useState("11:00");
-  const [ratingMap, setRatingMap] = useState<Record<string, number>>({});
-  const [feedbackMap, setFeedbackMap] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
@@ -100,64 +87,6 @@ export function BeneficiarySessionsClient({
     });
   }
 
-  function handleReschedule(
-    e: React.FormEvent<HTMLFormElement>,
-    sessionId: string
-  ) {
-    e.preventDefault();
-    setFeedback(null);
-    if (!rescheduleDate || !rescheduleStart || !rescheduleEnd) return;
-
-    const startIso = new Date(`${rescheduleDate}T${rescheduleStart}:00`);
-    const endIso = new Date(`${rescheduleDate}T${rescheduleEnd}:00`);
-    if (Number.isNaN(startIso.getTime()) || Number.isNaN(endIso.getTime())) {
-      setFeedback({
-        type: "error",
-        text: "Veuillez sélectionner une date et des horaires valides.",
-      });
-      return;
-    }
-
-    const parsed = rescheduleSessionSchema.safeParse({
-      dateDebut: startIso.toISOString(),
-      dateFin: endIso.toISOString(),
-    });
-    if (!parsed.success) {
-      setFeedback({
-        type: "error",
-        text: getFirstZodError(parsed.error),
-      });
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await rescheduleSessionAction(sessionId, parsed.data);
-      if (!res.ok || !res.data) {
-        setFeedback({
-          type: "error",
-          text: res.error ?? "Impossible de reprogrammer cette session.",
-        });
-        return;
-      }
-      setSessions((prev) =>
-        prev.map((s) =>
-          s.id === sessionId
-            ? {
-              ...s,
-              status: "RESCHEDULED",
-              dateDebut: res.data!.dateDebut,
-              dateFin: res.data!.dateFin,
-            }
-            : s
-        )
-      );
-      setRescheduleTargetId(null);
-      setRescheduleDate("");
-      setFeedback({ type: "success", text: "Session reprogrammée." });
-      router.refresh();
-    });
-  }
-
   function handleSyncSessionCalendar(sessionId: string) {
     setFeedback(null);
     startTransition(async () => {
@@ -177,54 +106,6 @@ export function BeneficiarySessionsClient({
       setFeedback({
         type: "success",
         text: "Session ajoutée à Google Agenda avec lien Google Meet.",
-      });
-      router.refresh();
-    });
-  }
-
-  function handleSubmitFeedback(
-    e: React.FormEvent<HTMLFormElement>,
-    sessionId: string
-  ) {
-    e.preventDefault();
-    setFeedback(null);
-    const parsed = sessionFeedbackSchema.safeParse({
-      rating: ratingMap[sessionId] ?? 5,
-      feedback: feedbackMap[sessionId],
-    });
-    if (!parsed.success) {
-      setFeedback({
-        type: "error",
-        text: getFirstZodError(parsed.error),
-      });
-      return;
-    }
-    const { rating, feedback: text } = parsed.data;
-
-    startTransition(async () => {
-      const res = await submitSessionFeedbackAction(sessionId, parsed.data);
-      if (!res.ok) {
-        setFeedback({
-          type: "error",
-          text: res.error ?? "Impossible d'envoyer votre évaluation.",
-        });
-        return;
-      }
-      setSessions((prev) =>
-        prev.map((s) =>
-          s.id === sessionId
-            ? {
-              ...s,
-              rating: rating ?? s.rating,
-              feedbackMentee: text ?? s.feedbackMentee ?? s.feedback ?? null,
-              feedback: text ?? s.feedbackMentee ?? s.feedback ?? null,
-            }
-            : s
-        )
-      );
-      setFeedback({
-        type: "success",
-        text: "Merci ! Votre retour sur la session a été enregistré.",
       });
       router.refresh();
     });
@@ -421,49 +302,25 @@ export function BeneficiarySessionsClient({
                 </div>
 
                 {rescheduleTargetId === session.id && (
-                  <form
-                    onSubmit={(e) => handleReschedule(e, session.id)}
-                    className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-10 gap-2 items-end"
-                  >
-                    <div className="sm:col-span-4 space-y-1">
-                      <Label className="text-xs">Nouvelle date</Label>
-                      <Input
-                        type="date"
-                        value={rescheduleDate}
-                        onChange={(e) => setRescheduleDate(e.target.value)}
-                        required
-                        className="h-9 rounded-xl text-xs"
-                      />
-                    </div>
-                    <div className="sm:col-span-2 space-y-1">
-                      <Label className="text-xs">Début</Label>
-                      <Input
-                        type="time"
-                        value={rescheduleStart}
-                        onChange={(e) => setRescheduleStart(e.target.value)}
-                        required
-                        className="h-9 rounded-xl text-xs"
-                      />
-                    </div>
-                    <div className="sm:col-span-2 space-y-1">
-                      <Label className="text-xs">Fin</Label>
-                      <Input
-                        type="time"
-                        value={rescheduleEnd}
-                        onChange={(e) => setRescheduleEnd(e.target.value)}
-                        required
-                        className="h-9 rounded-xl text-xs"
-                      />
-                    </div>
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={isPending}
-                      className="sm:col-span-2 h-9 rounded-xl text-xs"
-                    >
-                      Valider
-                    </Button>
-                  </form>
+                  <RescheduleSessionForm
+                    sessionId={session.id}
+                    onRescheduled={(updated) => {
+                      setSessions((prev) =>
+                        prev.map((s) =>
+                          s.id === session.id
+                            ? {
+                                ...s,
+                                status: "RESCHEDULED",
+                                dateDebut: updated.dateDebut,
+                                dateFin: updated.dateFin,
+                              }
+                            : s
+                        )
+                      );
+                      setRescheduleTargetId(null);
+                    }}
+                    onFeedback={setFeedback}
+                  />
                 )}
 
                 {session.status === "COMPLETED" && (
@@ -481,54 +338,32 @@ export function BeneficiarySessionsClient({
                           </span>
                         </div>
                       ) : (
-                        <form
-                          onSubmit={(e) => handleSubmitFeedback(e, session.id)}
-                          className="flex flex-col sm:flex-row gap-2 items-end"
-                        >
-                          <div className="space-y-1">
-                            <Label className="text-xs">Note (/5)</Label>
-                            <select
-                              aria-label="Note de la session"
-                              value={ratingMap[session.id] ?? 5}
-                              onChange={(e) =>
-                                setRatingMap((prev) => ({
-                                  ...prev,
-                                  [session.id]: Number(e.target.value),
-                                }))
-                              }
-                              className="h-9 rounded-xl border border-input bg-white px-3 text-xs"
-                            >
-                              <option value={5}>5 / 5</option>
-                              <option value={4}>4 / 5</option>
-                              <option value={3}>3 / 5</option>
-                              <option value={2}>2 / 5</option>
-                              <option value={1}>1 / 5</option>
-                            </select>
-                          </div>
-                          <div className="flex-1 w-full space-y-1">
-                            <Label className="text-xs">Votre commentaire</Label>
-                            <Input
-                              value={feedbackMap[session.id] ?? ""}
-                              onChange={(e) =>
-                                setFeedbackMap((prev) => ({
-                                  ...prev,
-                                  [session.id]: e.target.value,
-                                }))
-                              }
-                              placeholder="Partagez votre retour sur cette séance..."
-                              className="h-9 rounded-xl text-xs"
-                            />
-                          </div>
-                          <Button
-                            type="submit"
-                            size="sm"
-                            disabled={isPending}
-                            className="rounded-full h-9 text-xs shrink-0"
-                          >
-                            <MessageSquare className="h-3.5 w-3.5 mr-1.5" />
-                            Envoyer mon avis
-                          </Button>
-                        </form>
+                        <SessionFeedbackForm
+                          sessionId={session.id}
+                          onSubmitted={({ rating, feedback: text }) => {
+                            setSessions((prev) =>
+                              prev.map((s) =>
+                                s.id === session.id
+                                  ? {
+                                      ...s,
+                                      rating: rating ?? s.rating,
+                                      feedbackMentee:
+                                        text ??
+                                        s.feedbackMentee ??
+                                        s.feedback ??
+                                        null,
+                                      feedback:
+                                        text ??
+                                        s.feedbackMentee ??
+                                        s.feedback ??
+                                        null,
+                                    }
+                                  : s
+                              )
+                            );
+                          }}
+                          onFeedback={setFeedback}
+                        />
                       );
                     })()}
                   </div>

@@ -4,12 +4,9 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Calendar,
-  CheckCircle2,
   Clock,
   ExternalLink,
   ImagePlus,
-  Loader2,
-  Plus,
   RefreshCw,
   Trash2,
   Video,
@@ -19,27 +16,17 @@ import {
 import { syncSingleSessionCalendarAction } from "@/lib/actions/google-calendar";
 import {
   cancelSessionAction,
-  completeSessionAction,
-  createSlotAction,
   deleteSlotAction,
-  rescheduleSessionAction,
-  updateSessionVisualAction,
   updateSlotAction,
   type AvailabilitySlotApiItem,
   type MentorshipSessionApiItem,
 } from "@/lib/actions/sessions";
-import { getFirstZodError } from "@/lib/schemas/common";
-import {
-  completeSessionSchema,
-  createSlotSchema,
-  rescheduleSessionSchema,
-  sessionVisualSchema,
-} from "@/lib/schemas/sessions";
+import { CompleteSessionForm } from "@/components/forms/CompleteSessionForm";
+import { CreateAvailabilitySlotForm } from "@/components/forms/CreateAvailabilitySlotForm";
+import { RescheduleSessionForm } from "@/components/forms/RescheduleSessionForm";
+import { SessionVisualForm } from "@/components/forms/SessionVisualForm";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
-import { readVisualFileAsDataUrl } from "@/lib/utils/visual-upload";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { SessionsScheduleCalendar } from "./SessionsScheduleCalendar";
 
 interface MentorCalendarClientProps {
@@ -90,28 +77,12 @@ export function MentorCalendarClient({
   const [sessions, setSessions] =
     useState<MentorshipSessionApiItem[]>(initialSessions);
 
-  // Formulaire de création de créneau
-  const [isRecurring, setIsRecurring] = useState(true);
-  const [dayOfWeek, setDayOfWeek] = useState(1);
-  const [specificDate, setSpecificDate] = useState("");
-  const [startTime, setStartTime] = useState("10:00");
-  const [endTime, setEndTime] = useState("11:00");
-
   // Filtre sessions & actions en ligne
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [rescheduleTargetId, setRescheduleTargetId] = useState<string | null>(
     null
   );
-  const [rescheduleDate, setRescheduleDate] = useState("");
-  const [rescheduleStart, setRescheduleStart] = useState("10:00");
-  const [rescheduleEnd, setRescheduleEnd] = useState("11:00");
-  const [rescheduleUrl, setRescheduleUrl] = useState("");
   const [visualTargetId, setVisualTargetId] = useState<string | null>(null);
-  const [visualUrlInput, setVisualUrlInput] = useState("");
-  const [visualBase64Input, setVisualBase64Input] = useState<string | null>(null);
-  const [completeNotesMap, setCompleteNotesMap] = useState<
-    Record<string, string>
-  >({});
 
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -123,48 +94,6 @@ export function MentorCalendarClient({
     statusFilter === "ALL"
       ? sessions
       : sessions.filter((s) => s.status === statusFilter);
-
-  function handleCreateSlot(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setFeedback(null);
-
-    const parsed = createSlotSchema.safeParse({
-      dayOfWeek: isRecurring ? dayOfWeek : undefined,
-      specificDate:
-        !isRecurring && specificDate
-          ? `${specificDate}T12:00:00.000Z`
-          : undefined,
-      startTime,
-      endTime,
-      isRecurring,
-    });
-    if (!parsed.success) {
-      setFeedback({
-        type: "error",
-        text: getFirstZodError(parsed.error),
-      });
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await createSlotAction(parsed.data);
-
-      if (!res.ok || !res.data) {
-        setFeedback({
-          type: "error",
-          text: res.error ?? "Impossible de créer ce créneau.",
-        });
-        return;
-      }
-
-      setSlots((prev) => [...prev, res.data!]);
-      setFeedback({
-        type: "success",
-        text: "Créneau de disponibilité ajouté.",
-      });
-      router.refresh();
-    });
-  }
 
   function handleToggleSlotActive(slot: AvailabilitySlotApiItem) {
     setFeedback(null);
@@ -201,99 +130,6 @@ export function MentorCalendarClient({
       }
       setSlots((prev) => prev.filter((item) => item.id !== slotId));
       setFeedback({ type: "success", text: "Créneau supprimé." });
-      router.refresh();
-    });
-  }
-
-  function handleCompleteSession(sessionId: string) {
-    setFeedback(null);
-    const parsed = completeSessionSchema.safeParse({
-      notes: completeNotesMap[sessionId],
-    });
-    if (!parsed.success) {
-      setFeedback({
-        type: "error",
-        text: getFirstZodError(parsed.error),
-      });
-      return;
-    }
-    const { notes } = parsed.data;
-    startTransition(async () => {
-      const res = await completeSessionAction(sessionId, notes);
-      if (!res.ok) {
-        setFeedback({
-          type: "error",
-          text: res.error ?? "Impossible de clôturer cette session.",
-        });
-        return;
-      }
-      setSessions((prev) =>
-        prev.map((item) =>
-          item.id === sessionId
-            ? { ...item, status: "COMPLETED", notes: notes ?? item.notes }
-            : item
-        )
-      );
-      setFeedback({ type: "success", text: "Session marquée comme terminée." });
-      router.refresh();
-    });
-  }
-
-  async function handleVisualFileChange(
-    e: React.ChangeEvent<HTMLInputElement>
-  ) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const parsed = await readVisualFileAsDataUrl(file);
-    if (!parsed.ok) {
-      setFeedback({ type: "error", text: parsed.error });
-      e.target.value = "";
-      return;
-    }
-    setVisualBase64Input(parsed.dataUrl);
-  }
-
-  function handleSaveSessionVisual(sessionId: string, clear = false) {
-    setFeedback(null);
-    const rawPayload = clear
-      ? { imageUrl: null }
-      : visualBase64Input
-        ? { imageBase64: visualBase64Input }
-        : { imageUrl: visualUrlInput.trim() || null };
-
-    const parsed = sessionVisualSchema.safeParse(rawPayload);
-    if (!parsed.success) {
-      setFeedback({
-        type: "error",
-        text: getFirstZodError(parsed.error),
-      });
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await updateSessionVisualAction(sessionId, parsed.data);
-      if (!res.ok || !res.data) {
-        setFeedback({
-          type: "error",
-          text: res.error ?? "Impossible de mettre à jour le visuel.",
-        });
-        return;
-      }
-
-      setSessions((prev) =>
-        prev.map((item) =>
-          item.id === sessionId ? { ...item, imageUrl: res.data!.imageUrl } : item
-        )
-      );
-      setVisualTargetId(null);
-      setVisualUrlInput("");
-      setVisualBase64Input(null);
-      setFeedback({
-        type: "success",
-        text: clear
-          ? "Visuel de la session retiré."
-          : "Visuel de la session enregistré.",
-      });
       router.refresh();
     });
   }
@@ -339,76 +175,6 @@ export function MentorCalendarClient({
         )
       );
       setFeedback({ type: "success", text: "Session annulée." });
-      router.refresh();
-    });
-  }
-
-  function handleRescheduleSubmit(
-    e: React.FormEvent<HTMLFormElement>,
-    sessionId: string
-  ) {
-    e.preventDefault();
-    setFeedback(null);
-
-    if (!rescheduleDate || !rescheduleStart || !rescheduleEnd) {
-      setFeedback({
-        type: "error",
-        text: "Merci de préciser la nouvelle date et les horaires.",
-      });
-      return;
-    }
-
-    const startIso = new Date(`${rescheduleDate}T${rescheduleStart}:00`);
-    const endIso = new Date(`${rescheduleDate}T${rescheduleEnd}:00`);
-    if (Number.isNaN(startIso.getTime()) || Number.isNaN(endIso.getTime())) {
-      setFeedback({
-        type: "error",
-        text: "Merci de préciser une date et des horaires valides.",
-      });
-      return;
-    }
-
-    const parsed = rescheduleSessionSchema.safeParse({
-      dateDebut: startIso.toISOString(),
-      dateFin: endIso.toISOString(),
-      meetingUrl: rescheduleUrl,
-    });
-    if (!parsed.success) {
-      setFeedback({
-        type: "error",
-        text: getFirstZodError(parsed.error),
-      });
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await rescheduleSessionAction(sessionId, parsed.data);
-
-      if (!res.ok || !res.data) {
-        setFeedback({
-          type: "error",
-          text: res.error ?? "Impossible de reprogrammer cette session.",
-        });
-        return;
-      }
-
-      setSessions((prev) =>
-        prev.map((item) =>
-          item.id === sessionId
-            ? {
-              ...item,
-              status: "RESCHEDULED",
-              dateDebut: res.data!.dateDebut,
-              dateFin: res.data!.dateFin,
-              meetingUrl: res.data!.meetingUrl,
-            }
-            : item
-        )
-      );
-      setRescheduleTargetId(null);
-      setRescheduleDate("");
-      setRescheduleUrl("");
-      setFeedback({ type: "success", text: "Session reprogrammée." });
       router.refresh();
     });
   }
@@ -504,101 +270,10 @@ export function MentorCalendarClient({
           </div>
         )}
 
-        <form
-          onSubmit={handleCreateSlot}
-          className="pt-4 border-t border-border/70 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
-        >
-          <div className="sm:col-span-3 space-y-1">
-            <Label htmlFor="slot-type" className="text-xs">
-              Fréquence
-            </Label>
-            <select
-              id="slot-type"
-              value={isRecurring ? "RECURRING" : "ONE_TIME"}
-              onChange={(e) => setIsRecurring(e.target.value === "RECURRING")}
-              className="h-9 w-full rounded-xl border border-input bg-white px-3 text-xs"
-            >
-              <option value="RECURRING">Hebdomadaire récurrent</option>
-              <option value="ONE_TIME">Date spécifique</option>
-            </select>
-          </div>
-
-          {isRecurring ? (
-            <div className="sm:col-span-3 space-y-1">
-              <Label htmlFor="slot-day" className="text-xs">
-                Jour
-              </Label>
-              <select
-                id="slot-day"
-                value={dayOfWeek}
-                onChange={(e) => setDayOfWeek(Number(e.target.value))}
-                className="h-9 w-full rounded-xl border border-input bg-white px-3 text-xs"
-              >
-                {DAYS_OF_WEEK.map((d) => (
-                  <option key={d.value} value={d.value}>
-                    {d.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            <div className="sm:col-span-3 space-y-1">
-              <Label htmlFor="slot-date" className="text-xs">
-                Date
-              </Label>
-              <Input
-                id="slot-date"
-                type="date"
-                value={specificDate}
-                onChange={(e) => setSpecificDate(e.target.value)}
-                required
-                className="h-9 rounded-xl text-xs"
-              />
-            </div>
-          )}
-
-          <div className="sm:col-span-2 space-y-1">
-            <Label htmlFor="slot-start" className="text-xs">
-              Début
-            </Label>
-            <Input
-              id="slot-start"
-              type="time"
-              value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
-              required
-              className="h-9 rounded-xl text-xs"
-            />
-          </div>
-
-          <div className="sm:col-span-2 space-y-1">
-            <Label htmlFor="slot-end" className="text-xs">
-              Fin
-            </Label>
-            <Input
-              id="slot-end"
-              type="time"
-              value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
-              required
-              className="h-9 rounded-xl text-xs"
-            />
-          </div>
-
-          <Button
-            type="submit"
-            size="sm"
-            disabled={isPending}
-            className="sm:col-span-2 rounded-xl h-9 text-xs"
-          >
-            {isPending ? (
-              <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
-            ) : (
-              <Plus className="h-3.5 w-3.5 mr-1" />
-            )}
-            Ajouter
-          </Button>
-        </form>
+        <CreateAvailabilitySlotForm
+          onCreated={(slot) => setSlots((prev) => [...prev, slot])}
+          onFeedback={setFeedback}
+        />
       </section>
 
       {/* Vue calendrier interactive Schedule-X */}
@@ -726,13 +401,9 @@ export function MentorCalendarClient({
                         size="xs"
                         disabled={isPending}
                         onClick={() => {
-                          if (visualTargetId === session.id) {
-                            setVisualTargetId(null);
-                          } else {
-                            setVisualTargetId(session.id);
-                            setVisualUrlInput(session.imageUrl ?? "");
-                            setVisualBase64Input(null);
-                          }
+                          setVisualTargetId(
+                            visualTargetId === session.id ? null : session.id
+                          );
                         }}
                         className="rounded-full"
                       >
@@ -811,134 +482,65 @@ export function MentorCalendarClient({
                   </div>
 
                   {visualTargetId === session.id && (
-                    <div className="pt-3 border-t border-border/60 space-y-2">
-                      <Label className="text-xs font-semibold">
-                        Visuel de la session (JPG, PNG, WEBP max 5 Mo ou URL)
-                      </Label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <Input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          onChange={handleVisualFileChange}
-                          className="h-8 rounded-xl text-xs"
-                        />
-                        <Input
-                          type="url"
-                          value={visualUrlInput}
-                          onChange={(e) => {
-                            setVisualUrlInput(e.target.value);
-                            if (e.target.value.trim()) setVisualBase64Input(null);
-                          }}
-                          placeholder="https://..."
-                          className="h-8 rounded-xl text-xs"
-                        />
-                      </div>
-                      <div className="flex justify-end gap-2">
-                        {safeImageUrl && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="xs"
-                            disabled={isPending}
-                            onClick={() => handleSaveSessionVisual(session.id, true)}
-                            className="rounded-full text-red-600"
-                          >
-                            Retirer
-                          </Button>
-                        )}
-                        <Button
-                          type="button"
-                          size="xs"
-                          disabled={isPending}
-                          onClick={() => handleSaveSessionVisual(session.id, false)}
-                          className="rounded-full"
-                        >
-                          Enregistrer
-                        </Button>
-                      </div>
-                    </div>
+                    <SessionVisualForm
+                      sessionId={session.id}
+                      initialImageUrl={session.imageUrl ?? null}
+                      onUpdated={(nextImageUrl) => {
+                        setSessions((prev) =>
+                          prev.map((item) =>
+                            item.id === session.id
+                              ? { ...item, imageUrl: nextImageUrl }
+                              : item
+                          )
+                        );
+                        setVisualTargetId(null);
+                      }}
+                      onFeedback={setFeedback}
+                    />
                   )}
 
                   {isActionable && (
-                    <div className="pt-2 border-t border-border/60 flex flex-col sm:flex-row gap-2">
-                      <Input
-                        value={completeNotesMap[session.id] ?? ""}
-                        onChange={(e) =>
-                          setCompleteNotesMap((prev) => ({
-                            ...prev,
-                            [session.id]: e.target.value,
-                          }))
-                        }
-                        placeholder="Compte-rendu ou points clés pour clôturer la session..."
-                        className="h-8 rounded-xl text-xs flex-1"
-                      />
-                      <Button
-                        type="button"
-                        size="xs"
-                        disabled={isPending}
-                        onClick={() => handleCompleteSession(session.id)}
-                        className="rounded-full"
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                        Marquer terminée
-                      </Button>
-                    </div>
+                    <CompleteSessionForm
+                      sessionId={session.id}
+                      onCompleted={(notes) => {
+                        setSessions((prev) =>
+                          prev.map((item) =>
+                            item.id === session.id
+                              ? {
+                                  ...item,
+                                  status: "COMPLETED",
+                                  notes: notes ?? item.notes,
+                                }
+                              : item
+                          )
+                        );
+                      }}
+                      onFeedback={setFeedback}
+                    />
                   )}
 
                   {rescheduleTargetId === session.id && (
-                    <form
-                      onSubmit={(e) => handleRescheduleSubmit(e, session.id)}
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end"
-                    >
-                      <div className="sm:col-span-3 space-y-1">
-                        <Label className="text-[11px]">Nouvelle date</Label>
-                        <Input
-                          type="date"
-                          value={rescheduleDate}
-                          onChange={(e) => setRescheduleDate(e.target.value)}
-                          required
-                          className="h-8 rounded-lg text-xs"
-                        />
-                      </div>
-                      <div className="sm:col-span-2 space-y-1">
-                        <Label className="text-[11px]">Début</Label>
-                        <Input
-                          type="time"
-                          value={rescheduleStart}
-                          onChange={(e) => setRescheduleStart(e.target.value)}
-                          required
-                          className="h-8 rounded-lg text-xs"
-                        />
-                      </div>
-                      <div className="sm:col-span-2 space-y-1">
-                        <Label className="text-[11px]">Fin</Label>
-                        <Input
-                          type="time"
-                          value={rescheduleEnd}
-                          onChange={(e) => setRescheduleEnd(e.target.value)}
-                          required
-                          className="h-8 rounded-lg text-xs"
-                        />
-                      </div>
-                      <div className="sm:col-span-3 space-y-1">
-                        <Label className="text-[11px]">Lien visio (optionnel)</Label>
-                        <Input
-                          type="url"
-                          value={rescheduleUrl}
-                          onChange={(e) => setRescheduleUrl(e.target.value)}
-                          placeholder="https://meet..."
-                          className="h-8 rounded-lg text-xs"
-                        />
-                      </div>
-                      <Button
-                        type="submit"
-                        size="xs"
-                        disabled={isPending}
-                        className="sm:col-span-2 h-8 rounded-lg"
-                      >
-                        Valider
-                      </Button>
-                    </form>
+                    <RescheduleSessionForm
+                      sessionId={session.id}
+                      showMeetingUrl
+                      onRescheduled={(updated) => {
+                        setSessions((prev) =>
+                          prev.map((item) =>
+                            item.id === session.id
+                              ? {
+                                  ...item,
+                                  status: "RESCHEDULED",
+                                  dateDebut: updated.dateDebut,
+                                  dateFin: updated.dateFin,
+                                  meetingUrl: updated.meetingUrl,
+                                }
+                              : item
+                          )
+                        );
+                        setRescheduleTargetId(null);
+                      }}
+                      onFeedback={setFeedback}
+                    />
                   )}
                 </div>
               );

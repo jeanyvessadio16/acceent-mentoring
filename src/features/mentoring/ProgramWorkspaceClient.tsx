@@ -13,7 +13,6 @@ import {
   Link2,
   Loader2,
   MessageSquare,
-  Plus,
   Target,
   Trash2,
   XCircle,
@@ -21,10 +20,6 @@ import {
 
 import {
   cancelMentorshipRequestAction,
-  createProgramCommentAction,
-  createProgramGoalAction,
-  createProgramResourceAction,
-  createProgramTaskAction,
   deleteProgramCommentAction,
   deleteProgramGoalAction,
   deleteProgramResourceAction,
@@ -37,18 +32,13 @@ import {
   type MentorshipProgramDetailApiItem,
   type MentorshipRequestApiItem,
 } from "@/lib/actions/mentoring";
-import { getFirstZodError } from "@/lib/schemas/common";
-import {
-  createGoalSchema,
-  createProgramCommentSchema,
-  createResourceSchema,
-  createTaskSchema,
-} from "@/lib/schemas/mentoring";
+import { ProgramCommentForm } from "@/components/forms/ProgramCommentForm";
+import { ProgramGoalForm } from "@/components/forms/ProgramGoalForm";
+import { ProgramResourceForm } from "@/components/forms/ProgramResourceForm";
+import { ProgramTaskForm } from "@/components/forms/ProgramTaskForm";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { BookSessionButton } from "@/features/sessions/BookSessionButton";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 interface ProgramWorkspaceClientProps {
   role: "mentor" | "mentee";
@@ -94,59 +84,11 @@ export function ProgramWorkspaceClient({
   const [requests, setRequests] =
     useState<MentorshipRequestApiItem[]>(sentRequests);
 
-  const [goalTitle, setGoalTitle] = useState("");
-  const [goalIndicators, setGoalIndicators] = useState("");
-  const [goalDue, setGoalDue] = useState("");
-  const [taskTitle, setTaskTitle] = useState("");
-  const [taskGoalId, setTaskGoalId] = useState("");
-  const [taskDue, setTaskDue] = useState("");
-  const [resourceTitle, setResourceTitle] = useState("");
-  const [resourceUrl, setResourceUrl] = useState("");
-  const [resourceType, setResourceType] = useState<
-    "DOCUMENT" | "LINK" | "VIDEO"
-  >("LINK");
-  const [commentContent, setCommentContent] = useState("");
-  const [commentTargetTask, setCommentTargetTask] = useState("");
-
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
   const [isPending, startTransition] = useTransition();
-
-  function handleAddComment(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!selectedDetail) return;
-    setFeedback(null);
-    const parsed = createProgramCommentSchema.safeParse({
-      content: commentContent,
-      taskId: commentTargetTask || undefined,
-    });
-    if (!parsed.success) {
-      setFeedback({
-        type: "error",
-        text: getFirstZodError(parsed.error),
-      });
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await createProgramCommentAction(
-        selectedDetail.id,
-        parsed.data
-      );
-      if (!res.ok) {
-        setFeedback({
-          type: "error",
-          text: res.error ?? "Impossible d'envoyer ce commentaire.",
-        });
-        return;
-      }
-      setCommentContent("");
-      setCommentTargetTask("");
-      refreshCurrentDetail(selectedDetail.id);
-    });
-  }
 
   function handleDeleteComment(commentId: string) {
     if (!selectedDetail) return;
@@ -220,41 +162,6 @@ export function ProgramWorkspaceClient({
     });
   }
 
-  function handleAddGoal(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!selectedDetail) return;
-    setFeedback(null);
-    const parsed = createGoalSchema.safeParse({
-      titre: goalTitle,
-      indicateurs: goalIndicators || undefined,
-      echeance: goalDue
-        ? new Date(`${goalDue}T12:00:00.000Z`).toISOString()
-        : undefined,
-    });
-    if (!parsed.success) {
-      setFeedback({
-        type: "error",
-        text: getFirstZodError(parsed.error),
-      });
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await createProgramGoalAction(selectedDetail.id, parsed.data);
-      if (!res.ok) {
-        setFeedback({
-          type: "error",
-          text: res.error ?? "Erreur lors de l'ajout de l'objectif.",
-        });
-        return;
-      }
-      setGoalTitle("");
-      setGoalIndicators("");
-      setGoalDue("");
-      refreshCurrentDetail(selectedDetail.id);
-    });
-  }
-
   function handleToggleGoal(goalId: string, current: boolean) {
     if (!selectedDetail) return;
     startTransition(async () => {
@@ -283,39 +190,6 @@ export function ProgramWorkspaceClient({
         });
         return;
       }
-      refreshCurrentDetail(selectedDetail.id);
-    });
-  }
-
-  function handleAddTask(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!selectedDetail) return;
-    setFeedback(null);
-    const parsed = createTaskSchema.safeParse({
-      titre: taskTitle,
-      goalId: taskGoalId || undefined,
-      echeance: taskDue ? new Date(taskDue).toISOString() : undefined,
-    });
-    if (!parsed.success) {
-      setFeedback({
-        type: "error",
-        text: getFirstZodError(parsed.error),
-      });
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await createProgramTaskAction(selectedDetail.id, parsed.data);
-      if (!res.ok) {
-        setFeedback({
-          type: "error",
-          text: res.error ?? "Erreur lors de l'ajout de la tâche.",
-        });
-        return;
-      }
-      setTaskTitle("");
-      setTaskGoalId("");
-      setTaskDue("");
       refreshCurrentDetail(selectedDetail.id);
     });
   }
@@ -355,41 +229,6 @@ export function ProgramWorkspaceClient({
         });
         return;
       }
-      refreshCurrentDetail(selectedDetail.id);
-    });
-  }
-
-  function handleAddResource(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!selectedDetail) return;
-    setFeedback(null);
-    const parsed = createResourceSchema.safeParse({
-      titre: resourceTitle,
-      type: resourceType,
-      url: resourceUrl,
-    });
-    if (!parsed.success) {
-      setFeedback({
-        type: "error",
-        text: getFirstZodError(parsed.error),
-      });
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await createProgramResourceAction(
-        selectedDetail.id,
-        parsed.data
-      );
-      if (!res.ok) {
-        setFeedback({
-          type: "error",
-          text: res.error ?? "Impossible d'ajouter cette ressource.",
-        });
-        return;
-      }
-      setResourceTitle("");
-      setResourceUrl("");
       refreshCurrentDetail(selectedDetail.id);
     });
   }
@@ -719,40 +558,13 @@ export function ProgramWorkspaceClient({
                   )}
 
                   {role === "mentor" && (
-                    <form
-                      onSubmit={handleAddGoal}
-                      className="pt-3 border-t border-border/70 grid grid-cols-1 sm:grid-cols-12 gap-2"
-                    >
-                      <Input
-                        value={goalTitle}
-                        onChange={(e) => setGoalTitle(e.target.value)}
-                        placeholder="Nouvel objectif SMART..."
-                        className="sm:col-span-4 h-9 rounded-xl text-xs"
-                        required
-                      />
-                      <Input
-                        value={goalIndicators}
-                        onChange={(e) => setGoalIndicators(e.target.value)}
-                        placeholder="Indicateur de succès"
-                        className="sm:col-span-3 h-9 rounded-xl text-xs"
-                      />
-                      <Input
-                        type="date"
-                        value={goalDue}
-                        onChange={(e) => setGoalDue(e.target.value)}
-                        aria-label="Échéance de l'objectif"
-                        className="sm:col-span-3 h-9 rounded-xl text-xs"
-                      />
-                      <Button
-                        type="submit"
-                        size="sm"
-                        disabled={isPending}
-                        className="sm:col-span-2 rounded-xl h-9 text-xs"
-                      >
-                        <Plus className="h-3.5 w-3.5 mr-1" />
-                        Ajouter
-                      </Button>
-                    </form>
+                    <ProgramGoalForm
+                      programId={selectedDetail.id}
+                      onSuccess={() => refreshCurrentDetail(selectedDetail.id)}
+                      onError={(msg) =>
+                        setFeedback({ type: "error", text: msg })
+                      }
+                    />
                   )}
                 </section>
 
@@ -837,47 +649,14 @@ export function ProgramWorkspaceClient({
                   )}
 
                   {role === "mentor" && (
-                    <form
-                      onSubmit={handleAddTask}
-                      className="pt-3 border-t border-border/70 grid grid-cols-1 sm:grid-cols-12 gap-2"
-                    >
-                      <Input
-                        value={taskTitle}
-                        onChange={(e) => setTaskTitle(e.target.value)}
-                        placeholder="Ajouter une action à réaliser..."
-                        className="sm:col-span-4 h-9 rounded-xl text-xs"
-                        required
-                      />
-                      <select
-                        value={taskGoalId}
-                        onChange={(e) => setTaskGoalId(e.target.value)}
-                        aria-label="Rattacher à un objectif"
-                        className="sm:col-span-3 h-9 rounded-xl border border-input bg-white px-2 text-xs"
-                      >
-                        <option value="">Sans sous-objectif</option>
-                        {selectedDetail.goals.map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {g.titre}
-                          </option>
-                        ))}
-                      </select>
-                      <Input
-                        type="date"
-                        value={taskDue}
-                        onChange={(e) => setTaskDue(e.target.value)}
-                        aria-label="Date d'échéance"
-                        className="sm:col-span-3 h-9 rounded-xl text-xs"
-                      />
-                      <Button
-                        type="submit"
-                        size="sm"
-                        disabled={isPending}
-                        className="sm:col-span-2 rounded-xl h-9 text-xs"
-                      >
-                        <Plus className="h-3.5 w-3.5 mr-1" />
-                        Ajouter
-                      </Button>
-                    </form>
+                    <ProgramTaskForm
+                      programId={selectedDetail.id}
+                      goals={selectedDetail.goals}
+                      onSuccess={() => refreshCurrentDetail(selectedDetail.id)}
+                      onError={(msg) =>
+                        setFeedback({ type: "error", text: msg })
+                      }
+                    />
                   )}
                 </section>
 
@@ -945,62 +724,13 @@ export function ProgramWorkspaceClient({
                   )}
 
                   {role === "mentor" && (
-                    <form
-                      onSubmit={handleAddResource}
-                      className="pt-3 border-t border-border/70 grid grid-cols-1 sm:grid-cols-12 gap-2"
-                    >
-                      <div className="sm:col-span-4 space-y-1">
-                        <Label htmlFor="res-title" className="sr-only">
-                          Titre ressource
-                        </Label>
-                        <Input
-                          id="res-title"
-                          value={resourceTitle}
-                          onChange={(e) => setResourceTitle(e.target.value)}
-                          placeholder="Titre de la ressource"
-                          className="h-9 rounded-xl text-xs"
-                          required
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <select
-                          value={resourceType}
-                          onChange={(e) =>
-                            setResourceType(
-                              e.target.value as
-                                | "DOCUMENT"
-                                | "LINK"
-                                | "VIDEO"
-                            )
-                          }
-                          aria-label="Type de ressource"
-                          className="h-9 w-full rounded-xl border border-input bg-white px-2 text-xs"
-                        >
-                          <option value="LINK">Lien</option>
-                          <option value="DOCUMENT">Document</option>
-                          <option value="VIDEO">Vidéo</option>
-                        </select>
-                      </div>
-                      <div className="sm:col-span-4">
-                        <Input
-                          type="url"
-                          value={resourceUrl}
-                          onChange={(e) => setResourceUrl(e.target.value)}
-                          placeholder="https://..."
-                          className="h-9 rounded-xl text-xs"
-                          required
-                        />
-                      </div>
-                      <Button
-                        type="submit"
-                        size="sm"
-                        disabled={isPending}
-                        className="sm:col-span-2 rounded-xl h-9 text-xs"
-                      >
-                        <Plus className="h-3.5 w-3.5 mr-1" />
-                        Partager
-                      </Button>
-                    </form>
+                    <ProgramResourceForm
+                      programId={selectedDetail.id}
+                      onSuccess={() => refreshCurrentDetail(selectedDetail.id)}
+                      onError={(msg) =>
+                        setFeedback({ type: "error", text: msg })
+                      }
+                    />
                   )}
                 </section>
 
@@ -1091,55 +821,14 @@ export function ProgramWorkspaceClient({
                     </ul>
                   )}
 
-                  <form
-                    onSubmit={handleAddComment}
-                    className="pt-3 border-t border-border/70 space-y-2.5"
-                  >
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <div className="sm:col-span-2 space-y-1">
-                        <Label className="text-xs">
-                          Nouveau commentaire de suivi
-                        </Label>
-                        <Input
-                          value={commentContent}
-                          onChange={(e) => setCommentContent(e.target.value)}
-                          placeholder="Partagez une note d'avancement, un retour ou une question..."
-                          maxLength={2000}
-                          className="h-9 rounded-xl text-xs"
-                          required
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs">
-                          Associer à une tâche (optionnel)
-                        </Label>
-                        <select
-                          aria-label="Tâche associée au commentaire"
-                          value={commentTargetTask}
-                          onChange={(e) => setCommentTargetTask(e.target.value)}
-                          className="h-9 w-full rounded-xl border border-input bg-white px-2.5 text-xs"
-                        >
-                          <option value="">Suivi général du parcours</option>
-                          {selectedDetail.tasks.map((task) => (
-                            <option key={task.id} value={task.id}>
-                              {task.titre}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                    <div className="flex justify-end">
-                      <Button
-                        type="submit"
-                        size="sm"
-                        disabled={isPending || !commentContent.trim()}
-                        className="rounded-xl h-8 text-xs"
-                      >
-                        <Plus className="h-3.5 w-3.5 mr-1" />
-                        Publier le commentaire
-                      </Button>
-                    </div>
-                  </form>
+                  <ProgramCommentForm
+                    programId={selectedDetail.id}
+                    tasks={selectedDetail.tasks}
+                    onSuccess={() => refreshCurrentDetail(selectedDetail.id)}
+                    onError={(msg) =>
+                      setFeedback({ type: "error", text: msg })
+                    }
+                  />
                 </section>
 
                 {/* Sessions liées au parcours (F08 / F09) */}

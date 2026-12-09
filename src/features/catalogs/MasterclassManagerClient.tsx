@@ -9,16 +9,12 @@ import {
   GraduationCap,
   ImagePlus,
   Link2,
-  Loader2,
   Plus,
   Trash2,
   Users,
-  X,
 } from "lucide-react";
 
 import {
-  addMasterclassResourceAction,
-  createMasterclassAction,
   deleteMasterclassAction,
   deleteMasterclassResourceAction,
   listMasterclassRegistrationsAction,
@@ -28,16 +24,12 @@ import {
   type MasterclassRegistrationApiItem,
   type MasterclassStatusValue,
 } from "@/lib/actions/catalogs";
-import {
-  createMasterclassResourceSchema,
-  createMasterclassSchema,
-  updateMasterclassSchema,
-} from "@/lib/schemas/catalogs";
-import { getFirstZodError } from "@/lib/schemas/common";
+import { CreateMasterclassForm } from "@/components/forms/CreateMasterclassForm";
+import { MasterclassLinksForm } from "@/components/forms/MasterclassLinksForm";
+import { MasterclassResourceForm } from "@/components/forms/MasterclassResourceForm";
+import { MasterclassVisualForm } from "@/components/forms/MasterclassVisualForm";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
-import { readVisualFileAsDataUrl } from "@/lib/utils/visual-upload";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MasterclassesScheduleCalendar } from "./MasterclassesScheduleCalendar";
 
@@ -52,29 +44,8 @@ export function MasterclassManagerClient({
   const [masterclasses, setMasterclasses] =
     useState<MasterclassApiItem[]>(initialMasterclasses);
   const [showCreateForm, setShowCreateForm] = useState(false);
-
-  const [titre, setTitre] = useState("");
-  const [intervenant, setIntervenant] = useState("");
-  const [categorie, setCategorie] = useState("");
-  const [dateSession, setDateSession] = useState("");
-  const [duree, setDuree] = useState("60");
-  const [lienLive, setLienLive] = useState("");
-  const [lienReplay, setLienReplay] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
-  const [imageBase64, setImageBase64] = useState<string | null>(null);
-  const [maxParticipants, setMaxParticipants] = useState("");
-  const [description, setDescription] = useState("");
-
   const [visualEditId, setVisualEditId] = useState<string | null>(null);
-  const [editImageUrl, setEditImageUrl] = useState("");
-  const [editImageBase64, setEditImageBase64] = useState<string | null>(null);
-
   const [linksEditId, setLinksEditId] = useState<string | null>(null);
-  const [editLienLive, setEditLienLive] = useState("");
-  const [editLienReplay, setEditLienReplay] = useState("");
-  const [resTitle, setResTitle] = useState("");
-  const [resType, setResType] = useState<"DOCUMENT" | "LINK" | "VIDEO">("LINK");
-  const [resUrl, setResUrl] = useState("");
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [registrationsMap, setRegistrationsMap] = useState<
@@ -86,91 +57,6 @@ export function MasterclassManagerClient({
     text: string;
   } | null>(null);
   const [isPending, startTransition] = useTransition();
-
-  function handleSaveLinks(mcId: string) {
-    setFeedback(null);
-    const rawPayload: { lienLive?: string; lienReplay?: string } = {};
-    if (editLienLive.trim()) rawPayload.lienLive = editLienLive.trim();
-    if (editLienReplay.trim()) rawPayload.lienReplay = editLienReplay.trim();
-
-    const parsed = updateMasterclassSchema.safeParse(rawPayload);
-    if (!parsed.success) {
-      setFeedback({
-        type: "error",
-        text: getFirstZodError(parsed.error),
-      });
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await updateMasterclassAction(mcId, parsed.data);
-      if (!res.ok || !res.data) {
-        setFeedback({
-          type: "error",
-          text: res.error ?? "Impossible de mettre à jour les liens Live/Replay.",
-        });
-        return;
-      }
-      setMasterclasses((prev) =>
-        prev.map((m) =>
-          m.id === mcId
-            ? {
-                ...m,
-                lienLive: res.data!.lienLive,
-                lienReplay: res.data!.lienReplay,
-              }
-            : m
-        )
-      );
-      setFeedback({
-        type: "success",
-        text: "Liens Live / Replay mis à jour.",
-      });
-      router.refresh();
-    });
-  }
-
-  function handleAddResource(
-    e: React.FormEvent<HTMLFormElement>,
-    mcId: string
-  ) {
-    e.preventDefault();
-    setFeedback(null);
-    const parsed = createMasterclassResourceSchema.safeParse({
-      titre: resTitle,
-      type: resType,
-      url: resUrl,
-    });
-    if (!parsed.success) {
-      setFeedback({
-        type: "error",
-        text: getFirstZodError(parsed.error),
-      });
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await addMasterclassResourceAction(mcId, parsed.data);
-      if (!res.ok || !res.data) {
-        setFeedback({
-          type: "error",
-          text: res.error ?? "Impossible d'ajouter la ressource pédagogique.",
-        });
-        return;
-      }
-      setMasterclasses((prev) =>
-        prev.map((m) =>
-          m.id === mcId
-            ? { ...m, resources: [...(m.resources ?? []), res.data!] }
-            : m
-        )
-      );
-      setResTitle("");
-      setResUrl("");
-      setFeedback({ type: "success", text: "Ressource pédagogique ajoutée." });
-      router.refresh();
-    });
-  }
 
   function handleDeleteResource(mcId: string, resourceId: string) {
     setFeedback(null);
@@ -195,126 +81,6 @@ export function MasterclassManagerClient({
             : m
         )
       );
-      router.refresh();
-    });
-  }
-
-  function handleCreate(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setFeedback(null);
-
-    const parsedDate = dateSession ? new Date(dateSession) : null;
-    if (!parsedDate || Number.isNaN(parsedDate.getTime())) {
-      setFeedback({
-        type: "error",
-        text: "Veuillez sélectionner une date et une heure valides.",
-      });
-      return;
-    }
-
-    const parsed = createMasterclassSchema.safeParse({
-      titre,
-      intervenant,
-      categorie,
-      description,
-      dateSession: parsedDate.toISOString(),
-      duree: Number(duree),
-      imageUrl: imageBase64 ? undefined : imageUrl,
-      imageBase64: imageBase64 || undefined,
-      lienLive,
-      lienReplay,
-      maxParticipants: maxParticipants ? Number(maxParticipants) : undefined,
-    });
-
-    if (!parsed.success) {
-      setFeedback({
-        type: "error",
-        text: getFirstZodError(parsed.error),
-      });
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await createMasterclassAction(parsed.data);
-
-      if (!res.ok || !res.data) {
-        setFeedback({
-          type: "error",
-          text: res.error ?? "Impossible de planifier cette masterclass.",
-        });
-        return;
-      }
-
-      setMasterclasses((prev) => [res.data!, ...prev]);
-      setTitre("");
-      setIntervenant("");
-      setCategorie("");
-      setDateSession("");
-      setDuree("60");
-      setLienLive("");
-      setLienReplay("");
-      setImageUrl("");
-      setImageBase64(null);
-      setMaxParticipants("");
-      setDescription("");
-      setShowCreateForm(false);
-      setFeedback({ type: "success", text: "Masterclass planifiée !" });
-      router.refresh();
-    });
-  }
-
-  async function handleCreateVisualFileChange(
-    e: React.ChangeEvent<HTMLInputElement>
-  ) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const parsed = await readVisualFileAsDataUrl(file);
-    if (!parsed.ok) {
-      setFeedback({ type: "error", text: parsed.error });
-      e.target.value = "";
-      return;
-    }
-    setImageBase64(parsed.dataUrl);
-  }
-
-  async function handleEditVisualFileChange(
-    e: React.ChangeEvent<HTMLInputElement>
-  ) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const parsed = await readVisualFileAsDataUrl(file);
-    if (!parsed.ok) {
-      setFeedback({ type: "error", text: parsed.error });
-      e.target.value = "";
-      return;
-    }
-    setEditImageBase64(parsed.dataUrl);
-  }
-
-  function handleSaveVisual(mcId: string, clear = false) {
-    setFeedback(null);
-    startTransition(async () => {
-      const payload = clear
-        ? { imageUrl: null }
-        : editImageBase64
-          ? { imageBase64: editImageBase64 }
-          : { imageUrl: editImageUrl.trim() || null };
-
-      const res = await updateMasterclassAction(mcId, payload);
-      if (!res.ok || !res.data) {
-        setFeedback({
-          type: "error",
-          text: res.error ?? "Impossible de mettre à jour le visuel.",
-        });
-        return;
-      }
-      setMasterclasses((prev) =>
-        prev.map((m) => (m.id === mcId ? { ...m, imageUrl: res.data!.imageUrl } : m))
-      );
-      setVisualEditId(null);
-      setEditImageUrl("");
-      setEditImageBase64(null);
-      setFeedback({ type: "success", text: "Visuel de la masterclass mis à jour." });
       router.refresh();
     });
   }
@@ -414,186 +180,14 @@ export function MasterclassManagerClient({
       )}
 
       {showCreateForm && (
-        <form
-          onSubmit={handleCreate}
-          className="bg-white rounded-3xl border border-border p-6 shadow-xs space-y-4"
-        >
-          <h2 className="text-base font-bold text-foreground">
-            Planifier une masterclass
-          </h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="mc-title">Titre *</Label>
-              <Input
-                id="mc-title"
-                value={titre}
-                onChange={(e) => setTitre(e.target.value)}
-                required
-                className="rounded-xl"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="mc-speaker">Intervenant *</Label>
-              <Input
-                id="mc-speaker"
-                value={intervenant}
-                onChange={(e) => setIntervenant(e.target.value)}
-                required
-                className="rounded-xl"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="mc-cat">Catégorie *</Label>
-              <Input
-                id="mc-cat"
-                value={categorie}
-                onChange={(e) => setCategorie(e.target.value)}
-                placeholder="Ex : Finance, Leadership, AgriTech"
-                required
-                className="rounded-xl"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="mc-date">Date &amp; heure *</Label>
-              <Input
-                id="mc-date"
-                type="datetime-local"
-                value={dateSession}
-                onChange={(e) => setDateSession(e.target.value)}
-                required
-                className="rounded-xl"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="mc-duration">Durée (minutes) *</Label>
-              <Input
-                id="mc-duration"
-                type="number"
-                min={15}
-                value={duree}
-                onChange={(e) => setDuree(e.target.value)}
-                required
-                className="rounded-xl"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="mc-max">Participants max (optionnel)</Label>
-              <Input
-                id="mc-max"
-                type="number"
-                min={1}
-                value={maxParticipants}
-                onChange={(e) => setMaxParticipants(e.target.value)}
-                className="rounded-xl"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="mc-live">Lien Live</Label>
-              <Input
-                id="mc-live"
-                type="url"
-                value={lienLive}
-                onChange={(e) => setLienLive(e.target.value)}
-                placeholder="https://meet... (auto Google Meet si vide)"
-                className="rounded-xl"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="mc-replay">Lien Replay</Label>
-              <Input
-                id="mc-replay"
-                type="url"
-                value={lienReplay}
-                onChange={(e) => setLienReplay(e.target.value)}
-                placeholder="https://youtube..."
-                className="rounded-xl"
-              />
-            </div>
-
-            <div className="md:col-span-2 space-y-2 rounded-2xl border border-border/80 bg-slate-50/60 p-4">
-              <Label className="text-xs font-semibold flex items-center gap-1.5">
-                <ImagePlus className="h-3.5 w-3.5 text-primary" />
-                Visuel / affiche de la session (optionnel — JPG, PNG ou WEBP, max 5 Mo)
-              </Label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={handleCreateVisualFileChange}
-                  className="rounded-xl bg-white text-xs"
-                />
-                <Input
-                  type="url"
-                  value={imageUrl}
-                  onChange={(e) => {
-                    setImageUrl(e.target.value);
-                    if (e.target.value.trim()) setImageBase64(null);
-                  }}
-                  placeholder="Ou coller un lien d'image https://..."
-                  className="rounded-xl bg-white text-xs"
-                />
-              </div>
-              {(imageBase64 || sanitizeExternalUrl(imageUrl)) && (
-                <div className="flex items-center gap-3 pt-1">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={imageBase64 || sanitizeExternalUrl(imageUrl)!}
-                    alt="Aperçu du visuel"
-                    className="h-16 w-28 rounded-xl object-cover border border-border"
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    onClick={() => {
-                      setImageBase64(null);
-                      setImageUrl("");
-                    }}
-                    className="rounded-full text-xs text-muted-foreground"
-                  >
-                    <X className="h-3.5 w-3.5 mr-1" />
-                    Retirer l&apos;aperçu
-                  </Button>
-                </div>
-              )}
-            </div>
-
-            <div className="md:col-span-2 space-y-1.5">
-              <Label htmlFor="mc-desc">Description *</Label>
-              <textarea
-                id="mc-desc"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={3}
-                required
-                className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setShowCreateForm(false)}
-              className="rounded-full"
-            >
-              Annuler
-            </Button>
-            <Button type="submit" disabled={isPending} className="rounded-full">
-              {isPending && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
-              Enregistrer
-            </Button>
-          </div>
-        </form>
+        <CreateMasterclassForm
+          onCreated={(item) => {
+            setMasterclasses((prev) => [item, ...prev]);
+            setShowCreateForm(false);
+          }}
+          onCancel={() => setShowCreateForm(false)}
+          onFeedback={setFeedback}
+        />
       )}
 
       {/* Calendrier interactif Schedule-X des masterclasses */}
@@ -684,13 +278,7 @@ export function MasterclassManagerClient({
                       variant="outline"
                       size="xs"
                       onClick={() => {
-                        if (visualEditId === mc.id) {
-                          setVisualEditId(null);
-                        } else {
-                          setVisualEditId(mc.id);
-                          setEditImageUrl(mc.imageUrl ?? "");
-                          setEditImageBase64(null);
-                        }
+                        setVisualEditId(visualEditId === mc.id ? null : mc.id);
                       }}
                       className="rounded-full"
                     >
@@ -702,15 +290,7 @@ export function MasterclassManagerClient({
                       variant="outline"
                       size="xs"
                       onClick={() => {
-                        if (linksEditId === mc.id) {
-                          setLinksEditId(null);
-                        } else {
-                          setLinksEditId(mc.id);
-                          setEditLienLive(mc.lienLive ?? "");
-                          setEditLienReplay(mc.lienReplay ?? "");
-                          setResTitle("");
-                          setResUrl("");
-                        }
+                        setLinksEditId(linksEditId === mc.id ? null : mc.id);
                       }}
                       className="rounded-full"
                     >
@@ -791,88 +371,38 @@ export function MasterclassManagerClient({
                 </div>
 
                 {visualEditId === mc.id && (
-                  <div className="pt-3 border-t border-border/70 space-y-2.5">
-                    <Label className="text-xs font-semibold">
-                      Mettre à jour le visuel (JPG, PNG, WEBP max 5 Mo ou URL)
-                    </Label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <Input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        onChange={handleEditVisualFileChange}
-                        className="h-9 rounded-xl text-xs"
-                      />
-                      <Input
-                        type="url"
-                        value={editImageUrl}
-                        onChange={(e) => {
-                          setEditImageUrl(e.target.value);
-                          if (e.target.value.trim()) setEditImageBase64(null);
-                        }}
-                        placeholder="https://..."
-                        className="h-9 rounded-xl text-xs"
-                      />
-                    </div>
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      {safeImageUrl && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          disabled={isPending}
-                          onClick={() => handleSaveVisual(mc.id, true)}
-                          className="rounded-full text-red-600 hover:text-red-700"
-                        >
-                          Supprimer le visuel
-                        </Button>
-                      )}
-                      <Button
-                        type="button"
-                        size="xs"
-                        disabled={isPending}
-                        onClick={() => handleSaveVisual(mc.id, false)}
-                        className="rounded-full"
-                      >
-                        Enregistrer le visuel
-                      </Button>
-                    </div>
-                  </div>
+                  <MasterclassVisualForm
+                    masterclassId={mc.id}
+                    initialImageUrl={mc.imageUrl ?? null}
+                    onUpdated={(nextImageUrl) => {
+                      setMasterclasses((prev) =>
+                        prev.map((m) =>
+                          m.id === mc.id ? { ...m, imageUrl: nextImageUrl } : m
+                        )
+                      );
+                      setVisualEditId(null);
+                    }}
+                    onFeedback={setFeedback}
+                  />
                 )}
 
                 {linksEditId === mc.id && (
                   <div className="pt-3 border-t border-border/70 space-y-4">
-                    <div className="space-y-2">
-                      <Label className="text-xs font-semibold">
-                        Liens de diffusion Live &amp; Replay vidéo (F11)
-                      </Label>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <Input
-                          type="url"
-                          value={editLienLive}
-                          onChange={(e) => setEditLienLive(e.target.value)}
-                          placeholder="Lien Live (https://meet.google.com/...)"
-                          className="h-9 rounded-xl text-xs"
-                        />
-                        <Input
-                          type="url"
-                          value={editLienReplay}
-                          onChange={(e) => setEditLienReplay(e.target.value)}
-                          placeholder="Lien Replay (https://youtube.com/...)"
-                          className="h-9 rounded-xl text-xs"
-                        />
-                      </div>
-                      <div className="flex justify-end">
-                        <Button
-                          type="button"
-                          size="xs"
-                          disabled={isPending}
-                          onClick={() => handleSaveLinks(mc.id)}
-                          className="rounded-full"
-                        >
-                          Enregistrer les liens Live / Replay
-                        </Button>
-                      </div>
-                    </div>
+                    <MasterclassLinksForm
+                      masterclassId={mc.id}
+                      initialLienLive={mc.lienLive ?? null}
+                      initialLienReplay={mc.lienReplay ?? null}
+                      onUpdated={({ lienLive: nextLive, lienReplay: nextReplay }) => {
+                        setMasterclasses((prev) =>
+                          prev.map((m) =>
+                            m.id === mc.id
+                              ? { ...m, lienLive: nextLive, lienReplay: nextReplay }
+                              : m
+                          )
+                        );
+                      }}
+                      onFeedback={setFeedback}
+                    />
 
                     <div className="space-y-2 pt-2 border-t border-border/50">
                       <Label className="text-xs font-semibold">
@@ -930,49 +460,19 @@ export function MasterclassManagerClient({
                         </ul>
                       )}
 
-                      <form
-                        onSubmit={(e) => handleAddResource(e, mc.id)}
-                        className="grid grid-cols-1 sm:grid-cols-7 gap-2 pt-1"
-                      >
-                        <Input
-                          value={resTitle}
-                          onChange={(e) => setResTitle(e.target.value)}
-                          placeholder="Titre du support (slides, guide...)"
-                          className="sm:col-span-2 h-9 rounded-xl text-xs"
-                          required
-                        />
-                        <select
-                          aria-label="Type de ressource"
-                          value={resType}
-                          onChange={(e) =>
-                            setResType(
-                              e.target.value as "DOCUMENT" | "LINK" | "VIDEO"
+                      <MasterclassResourceForm
+                        masterclassId={mc.id}
+                        onAdded={(newRes) => {
+                          setMasterclasses((prev) =>
+                            prev.map((m) =>
+                              m.id === mc.id
+                                ? { ...m, resources: [...(m.resources ?? []), newRes] }
+                                : m
                             )
-                          }
-                          className="h-9 rounded-xl border border-input bg-white px-2 text-xs"
-                        >
-                          <option value="DOCUMENT">Document</option>
-                          <option value="LINK">Lien</option>
-                          <option value="VIDEO">Vidéo</option>
-                        </select>
-                        <Input
-                          type="url"
-                          value={resUrl}
-                          onChange={(e) => setResUrl(e.target.value)}
-                          placeholder="https://..."
-                          className="sm:col-span-3 h-9 rounded-xl text-xs"
-                          required
-                        />
-                        <Button
-                          type="submit"
-                          size="xs"
-                          disabled={isPending}
-                          className="h-9 rounded-xl"
-                        >
-                          <Plus className="h-3.5 w-3.5 mr-1" />
-                          Ajouter
-                        </Button>
-                      </form>
+                          );
+                        }}
+                        onFeedback={setFeedback}
+                      />
                     </div>
                   </div>
                 )}

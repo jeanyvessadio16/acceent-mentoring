@@ -7,8 +7,6 @@ import {
   ArrowRight,
   SlidersHorizontal,
   RefreshCw,
-  RotateCcw,
-  Loader2,
   Sparkles,
 } from "lucide-react";
 import {
@@ -16,13 +14,13 @@ import {
   recalculateMatchingAction,
   type MatchingRecommendationApiItem,
 } from "@/lib/actions/mentoring";
-import { getFirstZodError } from "@/lib/schemas/common";
-import { matchingFilterSchema } from "@/lib/schemas/mentoring";
+import {
+  MatchingFilterForm,
+  type MatchingFilterValues,
+} from "@/components/forms/MatchingFilterForm";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { ROUTES } from "@/lib/constants";
 import type { BeneficiaryDashboardData } from "@/types";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 interface BeneficiaryRecommendedMentorsCardProps {
   mentors: BeneficiaryDashboardData["recommendedMentors"];
@@ -58,33 +56,14 @@ export function BeneficiaryRecommendedMentorsCard({
   const [mentors, setMentors] =
     useState<BeneficiaryDashboardData["recommendedMentors"]>(initialMentors);
   const [showFilters, setShowFilters] = useState(false);
-  const [minScore, setMinScore] = useState("");
-  const [secteur, setSecteur] = useState("");
-  const [langue, setLangue] = useState("");
-  const [typesMentoring, setTypesMentoring] = useState<
-    "INDIVIDUEL" | "COLLECTIF" | "LES_DEUX" | ""
-  >("");
   const [hasFiltered, setHasFiltered] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  function handleFilter(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  function handleApplyFilter(filter: MatchingFilterValues) {
     setErrorMessage(null);
-    const parsedScore = minScore ? Number(minScore) : undefined;
-    const parsed = matchingFilterSchema.safeParse({
-      minScore: parsedScore,
-      secteur,
-      langue,
-      typesMentoring,
-    });
-    if (!parsed.success) {
-      setErrorMessage(getFirstZodError(parsed.error));
-      return;
-    }
-
     startTransition(async () => {
-      const res = await getMatchingRecommendationsAction(parsed.data);
+      const res = await getMatchingRecommendationsAction(filter);
       if (!res.ok) {
         setErrorMessage(
           res.error ?? "Impossible de filtrer les recommandations."
@@ -99,10 +78,6 @@ export function BeneficiaryRecommendedMentorsCard({
   }
 
   function handleReset() {
-    setMinScore("");
-    setSecteur("");
-    setLangue("");
-    setTypesMentoring("");
     setHasFiltered(false);
     setErrorMessage(null);
     setMentors(initialMentors);
@@ -173,81 +148,13 @@ export function BeneficiaryRecommendedMentorsCard({
       </div>
 
       {showFilters && (
-        <form
-          onSubmit={handleFilter}
-          className="p-3.5 rounded-2xl bg-muted/50 border border-border/70 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-center"
-        >
-          <select
-            value={minScore}
-            onChange={(e) => setMinScore(e.target.value)}
-            aria-label="Compatibilité minimale"
-            className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs"
-          >
-            <option value="">Compatibilité : Toutes</option>
-            <option value="50">50% et plus</option>
-            <option value="70">70% et plus</option>
-            <option value="85">85% et plus</option>
-          </select>
-
-          <Input
-            value={secteur}
-            onChange={(e) => setSecteur(e.target.value)}
-            placeholder="Secteur..."
-            aria-label="Filtrer par secteur"
-            className="h-9 rounded-xl text-xs bg-white"
-          />
-
-          <Input
-            value={langue}
-            onChange={(e) => setLangue(e.target.value)}
-            placeholder="Langue..."
-            aria-label="Filtrer par langue"
-            className="h-9 rounded-xl text-xs bg-white"
-          />
-
-          <select
-            value={typesMentoring}
-            onChange={(e) =>
-              setTypesMentoring(
-                e.target.value as "INDIVIDUEL" | "COLLECTIF" | "LES_DEUX" | ""
-              )
-            }
-            aria-label="Format d'accompagnement"
-            className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs"
-          >
-            <option value="">Tous les formats</option>
-            <option value="INDIVIDUEL">Individuel</option>
-            <option value="COLLECTIF">En groupe</option>
-            <option value="LES_DEUX">Individuel ou groupe</option>
-          </select>
-
-          <div className="flex items-center gap-1.5 justify-end">
-            {hasFiltered && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                disabled={isPending}
-                onClick={handleReset}
-                title="Effacer les filtres"
-                className="rounded-full h-9 px-2.5"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-              </Button>
-            )}
-            <Button
-              type="submit"
-              size="xs"
-              disabled={isPending}
-              className="rounded-full h-9 px-4 text-xs flex-1 sm:flex-initial"
-            >
-              {isPending && (
-                <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
-              )}
-              Appliquer
-            </Button>
-          </div>
-        </form>
+        <MatchingFilterForm
+          hasFiltered={hasFiltered}
+          isPending={isPending}
+          onApply={handleApplyFilter}
+          onReset={handleReset}
+          onError={setErrorMessage}
+        />
       )}
 
       {errorMessage && (
