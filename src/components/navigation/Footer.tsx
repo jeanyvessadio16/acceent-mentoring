@@ -7,6 +7,7 @@ const FOOTER_LINKS = {
     { label: "Découvrir les mentors", href: ROUTES.MENTORS_CATALOG },
     { label: "Opportunités", href: ROUTES.OPPORTUNITIES_CATALOG },
     { label: "Masterclasses", href: ROUTES.MASTERCLASSES_CATALOG },
+    { label: "Financement de projets", href: ROUTES.PROJECT_FUNDING },
   ],
   "Rejoindre": [
     { label: "S'inscrire", href: ROUTES.AUTH.REGISTER },

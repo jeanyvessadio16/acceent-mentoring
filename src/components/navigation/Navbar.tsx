@@ -19,6 +19,7 @@ const NAV_LINKS = [
   { label: "Mentors", href: ROUTES.MENTORS_CATALOG },
   { label: "Opportunités", href: ROUTES.OPPORTUNITIES_CATALOG },
   { label: "Masterclasses", href: ROUTES.MASTERCLASSES_CATALOG },
+  { label: "Financement de projets", href: ROUTES.PROJECT_FUNDING },
 ];
 
 export interface NavbarUserSummary {
@@ -97,13 +98,13 @@ export function Navbar({ currentUser }: NavbarProps = {}) {
             </Link>
 
             {/* Navigation Desktop */}
-            <nav aria-label="Navigation principale" className="hidden md:flex items-center gap-1">
+            <nav aria-label="Navigation principale" className="hidden lg:flex items-center gap-1">
               {NAV_LINKS.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}
                   className={cn(
-                    "px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200",
+                    "px-3.5 py-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors duration-200",
                     "hover:bg-primary/8 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                     pathname === link.href
                       ? "text-primary font-semibold bg-primary/8"
@@ -117,7 +118,7 @@ export function Navbar({ currentUser }: NavbarProps = {}) {
             </nav>
 
             {/* CTA Desktop */}
-            <div className="hidden md:flex items-center gap-3">
+            <div className="hidden lg:flex items-center gap-3 shrink-0">
               {currentUser ? (
                 <Link
                   href={currentUser.dashboardUrl}
@@ -165,7 +166,7 @@ export function Navbar({ currentUser }: NavbarProps = {}) {
               aria-controls="mobile-sidebar"
               onClick={() => setOpenedPath(pathname)}
               className={cn(
-                "md:hidden inline-flex items-center justify-center p-2 rounded-lg",
+                "lg:hidden inline-flex items-center justify-center p-2 rounded-lg",
                 "text-foreground hover:bg-primary/8 hover:text-primary",
                 "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               )}
@@ -179,7 +180,7 @@ export function Navbar({ currentUser }: NavbarProps = {}) {
       {/* Backdrop sombre d'arrière-plan */}
       <div
         className={cn(
-          "fixed inset-0 z-50 bg-black/50 backdrop-blur-xs transition-opacity duration-300 md:hidden",
+          "fixed inset-0 z-50 bg-black/50 backdrop-blur-xs transition-opacity duration-300 lg:hidden",
           isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
         )}
         onClick={() => setOpenedPath(null)}
@@ -195,7 +196,7 @@ export function Navbar({ currentUser }: NavbarProps = {}) {
         className={cn(
           "fixed top-0 right-0 bottom-0 z-50 w-[85vw] max-w-sm h-screen h-[100dvh] max-h-[100dvh]",
           "bg-white shadow-2xl flex flex-col justify-between overflow-hidden overscroll-none select-none",
-          "transition-transform duration-300 ease-in-out md:hidden",
+          "transition-transform duration-300 ease-in-out lg:hidden",
           isOpen ? "translate-x-0" : "translate-x-full invisible pointer-events-none"
         )}
       >

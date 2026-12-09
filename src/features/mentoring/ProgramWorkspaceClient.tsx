@@ -96,6 +96,7 @@ export function ProgramWorkspaceClient({
 
   const [goalTitle, setGoalTitle] = useState("");
   const [goalIndicators, setGoalIndicators] = useState("");
+  const [goalDue, setGoalDue] = useState("");
   const [taskTitle, setTaskTitle] = useState("");
   const [taskGoalId, setTaskGoalId] = useState("");
   const [taskDue, setTaskDue] = useState("");
@@ -226,6 +227,9 @@ export function ProgramWorkspaceClient({
     const parsed = createGoalSchema.safeParse({
       titre: goalTitle,
       indicateurs: goalIndicators || undefined,
+      echeance: goalDue
+        ? new Date(`${goalDue}T12:00:00.000Z`).toISOString()
+        : undefined,
     });
     if (!parsed.success) {
       setFeedback({
@@ -246,6 +250,7 @@ export function ProgramWorkspaceClient({
       }
       setGoalTitle("");
       setGoalIndicators("");
+      setGoalDue("");
       refreshCurrentDetail(selectedDetail.id);
     });
   }
@@ -686,6 +691,14 @@ export function ProgramWorkspaceClient({
                                   Indicateur : {goal.indicateurs}
                                 </p>
                               )}
+                              {goal.echeance && (
+                                <p className="text-[11px] text-muted-foreground">
+                                  Échéance :{" "}
+                                  {new Date(goal.echeance).toLocaleDateString(
+                                    "fr-FR"
+                                  )}
+                                </p>
+                              )}
                             </div>
                           </div>
 
@@ -714,14 +727,21 @@ export function ProgramWorkspaceClient({
                         value={goalTitle}
                         onChange={(e) => setGoalTitle(e.target.value)}
                         placeholder="Nouvel objectif SMART..."
-                        className="sm:col-span-6 h-9 rounded-xl text-xs"
+                        className="sm:col-span-4 h-9 rounded-xl text-xs"
                         required
                       />
                       <Input
                         value={goalIndicators}
                         onChange={(e) => setGoalIndicators(e.target.value)}
                         placeholder="Indicateur de succès"
-                        className="sm:col-span-4 h-9 rounded-xl text-xs"
+                        className="sm:col-span-3 h-9 rounded-xl text-xs"
+                      />
+                      <Input
+                        type="date"
+                        value={goalDue}
+                        onChange={(e) => setGoalDue(e.target.value)}
+                        aria-label="Échéance de l'objectif"
+                        className="sm:col-span-3 h-9 rounded-xl text-xs"
                       />
                       <Button
                         type="submit"

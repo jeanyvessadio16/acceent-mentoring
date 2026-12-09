@@ -63,6 +63,16 @@ export interface MentorAvailabilitySlotItem {
   isActive: boolean;
 }
 
+export interface MentorOpenTaskItem {
+  id: string;
+  titre: string;
+  status: string;
+  echeance: string | null;
+  programId: string;
+  programTitle: string;
+  menteeName: string;
+}
+
 export interface MentorWorkspaceData {
   user: WorkspaceUserSummary;
   mentorProfile: {
@@ -83,6 +93,7 @@ export interface MentorWorkspaceData {
   upcomingSessions: WorkspaceSessionItem[];
   completedSessionsCount: number;
   availabilitySlots: MentorAvailabilitySlotItem[];
+  openTasks: MentorOpenTaskItem[];
   openTasksCount: number;
   unreadMessagesCount: number;
 }
@@ -241,6 +252,21 @@ interface MentorDashboardApiResponse {
   }>;
   completedSessionsCount?: number;
   activeSlots?: MentorAvailabilitySlotItem[];
+  openTasks?: Array<{
+    id: string;
+    titre: string;
+    status: string;
+    echeance: string | null;
+    program?: {
+      id: string;
+      titre: string;
+      mentee?: {
+        id: string;
+        prenom: string;
+        nom: string;
+      } | null;
+    } | null;
+  }>;
   openTasksCount?: number;
   unreadMessagesCount?: number;
 }
@@ -386,6 +412,18 @@ export async function getMentorWorkspaceDataAction(): Promise<MentorWorkspaceDat
   const sessions = (d.sessions || []).map(mapSession);
   const upcomingSessions = (d.upcomingSessions || []).map(mapSession);
 
+  const openTasks: MentorOpenTaskItem[] = (d.openTasks || []).map((t) => ({
+    id: t.id,
+    titre: t.titre || "",
+    status: t.status || "PENDING",
+    echeance: t.echeance ?? null,
+    programId: t.program?.id || "",
+    programTitle: t.program?.titre || "Parcours de mentoring",
+    menteeName: t.program?.mentee
+      ? `${t.program.mentee.prenom} ${t.program.mentee.nom}`.trim()
+      : "Bénéficiaire",
+  }));
+
   return {
     user,
     mentorProfile: d.mentorProfile
@@ -412,6 +450,7 @@ export async function getMentorWorkspaceDataAction(): Promise<MentorWorkspaceDat
       d.completedSessionsCount ??
       sessions.filter((s) => s.status === "COMPLETED").length,
     availabilitySlots: d.activeSlots || [],
+    openTasks,
     openTasksCount: d.openTasksCount ?? 0,
     unreadMessagesCount: d.unreadMessagesCount ?? 0,
   };

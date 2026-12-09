@@ -222,6 +222,16 @@ export function LoginForm({ onSuccess, className }: LoginFormProps) {
             "Se connecter"
           )}
         </Button>
+
+        <div className="text-center pt-1">
+          <Link
+            href={ROUTES.AUTH.VERIFY_ACCOUNT}
+            className="text-xs text-muted-foreground hover:text-secondary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary rounded"
+          >
+            Vous avez reçu un code de vérification ?{" "}
+            <span className="font-medium text-secondary">Vérifier mon compte</span>
+          </Link>
+        </div>
       </form>
     </div>
   );

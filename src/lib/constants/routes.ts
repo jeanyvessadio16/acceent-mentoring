@@ -9,6 +9,7 @@ export const ROUTES = {
   MENTORS_CATALOG: '/mentors',
   OPPORTUNITIES_CATALOG: '/opportunities',
   MASTERCLASSES_CATALOG: '/masterclasses',
+  PROJECT_FUNDING: '/financement',
   PUBLIC_USER_PROFILE: (id: string) => `/profile/${id}`,
 
   // Authentification

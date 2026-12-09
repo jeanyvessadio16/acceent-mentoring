@@ -3,6 +3,7 @@ import {
   loginSchema,
   registerSchema,
   changePasswordSchema,
+  verifyOtpSchema,
   REGEX_PATTERNS,
 } from "./auth";
 import { getDashboardUrl, getRedirectUrl } from "@/lib/utils/auth-redirect";
@@ -236,6 +237,33 @@ describe("Validation des Schémas d'Authentification (Auth)", () => {
         confirmPassword: "Password123!",
       });
       expect(res.success).toBe(true);
+    });
+  });
+
+  describe("verifyOtpSchema", () => {
+    it("valide un code OTP conforme avec email et type", () => {
+      const res = verifyOtpSchema.safeParse({
+        email: "fatou.diop@acceent.sn",
+        token: "123456",
+        type: "signup",
+      });
+      expect(res.success).toBe(true);
+    });
+
+    it("rejette un code OTP trop court ou un email invalide", () => {
+      const shortToken = verifyOtpSchema.safeParse({
+        email: "fatou.diop@acceent.sn",
+        token: "123",
+        type: "signup",
+      });
+      expect(shortToken.success).toBe(false);
+
+      const badEmail = verifyOtpSchema.safeParse({
+        email: "invalid",
+        token: "123456",
+        type: "email",
+      });
+      expect(badEmail.success).toBe(false);
     });
   });
 });

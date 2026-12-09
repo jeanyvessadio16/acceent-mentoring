@@ -57,4 +57,8 @@ describe("ROUTES intra-espace", () => {
   it("génère correctement l'URL de détail d'un mentor dans l'espace bénéficiaire", () => {
     expect(ROUTES.BENEFICIARY.MENTOR_DETAIL("abc")).toBe("/beneficiary/mentors/abc");
   });
+
+  it("définit la route publique Financement de projets", () => {
+    expect(ROUTES.PROJECT_FUNDING).toBe("/financement");
+  });
 });

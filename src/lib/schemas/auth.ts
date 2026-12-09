@@ -246,3 +246,32 @@ export const resetPasswordSchema = z
   });
 
 export type ResetPasswordFormData = z.infer<typeof resetPasswordSchema>;
+
+export const OTP_VERIFICATION_TYPES = [
+  "signup",
+  "recovery",
+  "magiclink",
+  "email_change",
+  "invite",
+  "email",
+] as const;
+
+export const verifyOtpSchema = z.object({
+  email: z
+    .string()
+    .min(1, "L'adresse email est obligatoire")
+    .regex(
+      REGEX_PATTERNS.EMAIL,
+      "Veuillez renseigner une adresse email valide (ex: utilisateur@domaine.com)"
+    ),
+  token: z
+    .string()
+    .trim()
+    .min(6, "Le code de vérification doit contenir au moins 6 caractères")
+    .max(64, "Code de vérification trop long"),
+  type: z.enum(OTP_VERIFICATION_TYPES, {
+    message: "Type de vérification invalide",
+  }),
+});
+
+export type VerifyOtpFormData = z.infer<typeof verifyOtpSchema>;

@@ -10,6 +10,7 @@ import {
   registerSchema,
   changePasswordSchema,
   strongPasswordSchema,
+  verifyOtpSchema,
 } from "@/lib/schemas/auth";
 import { ROUTES } from "@/lib/constants";
 import { validateCvPdfBuffer } from "@/lib/utils/cv-upload";
@@ -358,6 +359,59 @@ export async function signOutAction() {
   await clearSessionCookies();
   revalidatePath("/", "layout");
   redirect(ROUTES.HOME);
+}
+
+/**
+ * Vérifie un code OTP par e-mail via `POST /auth/verify-otp` et ouvre la session si retournée
+ */
+export async function verifyOtpAction(
+  values: unknown
+): Promise<AuthActionResult> {
+  const parsed = verifyOtpSchema.safeParse(values);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error:
+        parsed.error.issues[0]?.message ||
+        "Veuillez vérifier l'adresse email et le code saisis.",
+    };
+  }
+
+  const res = await apiRequest<AuthLoginApiResponse>("/auth/verify-otp", {
+    method: "POST",
+    auth: false,
+    body: {
+      email: parsed.data.email,
+      token: parsed.data.token,
+      type: parsed.data.type,
+    },
+  });
+
+  if (!res.ok || !res.data) {
+    return {
+      success: false,
+      error: res.error || "Code OTP invalide ou expiré.",
+    };
+  }
+
+  if (res.data.session?.accessToken) {
+    await setSessionCookies(res.data.session);
+  }
+
+  revalidatePath("/", "layout");
+  return {
+    success: true,
+    message: res.data.message || "Compte vérifié avec succès.",
+    redirectUrl: res.data.redirectUrl,
+    dashboardUrl: res.data.dashboardUrl,
+    user: res.data.user
+      ? {
+          id: res.data.user.id,
+          email: res.data.user.email,
+          role: res.data.user.role,
+        }
+      : undefined,
+  };
 }
 
 /**

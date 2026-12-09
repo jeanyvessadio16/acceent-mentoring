@@ -6,6 +6,7 @@ import {
   MessageSquare,
   Users,
   Calendar,
+  CheckSquare,
   Clock,
   ArrowRight,
   Video,
@@ -15,6 +16,7 @@ import { getMentorWorkspaceDataAction } from "@/lib/actions/workspace";
 import { ROUTES } from "@/lib/constants";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { formatValidationStatus } from "@/lib/utils/display-labels";
+import { SessionsScheduleCalendar } from "@/features/sessions/SessionsScheduleCalendar";
 
 export const instant = false;
 
@@ -56,6 +58,13 @@ export default async function MentorDashboardPage() {
       cls: "bg-primary/10 text-primary",
     },
     {
+      label: "Tâches ouvertes",
+      value: data.openTasksCount,
+      href: ROUTES.MENTOR.PARCOURS,
+      icon: CheckSquare,
+      cls: "bg-amber-50 text-amber-600",
+    },
+    {
       label: "Messages non lus",
       value: data.unreadMessagesCount,
       href: ROUTES.MENTOR.MESSAGES,
@@ -94,8 +103,8 @@ export default async function MentorDashboardPage() {
         </div>
       )}
 
-      {/* 4 chiffres clés cliquables */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 5 chiffres clés cliquables */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         {summaryCards.map((card) => {
           const Icon = card.icon;
           return (
@@ -256,6 +265,93 @@ export default async function MentorDashboardPage() {
               })}
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Tâches à suivre & Aperçu calendrier */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="p-6 rounded-3xl bg-white border border-border/80 shadow-2xs space-y-4 self-start">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-foreground">
+              Tâches à suivre
+            </h2>
+            <Link
+              href={ROUTES.MENTOR.PARCOURS}
+              className="text-xs font-semibold text-secondary hover:underline inline-flex items-center gap-1"
+            >
+              <span>Voir tout</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          {data.openTasks.length === 0 ? (
+            <div className="p-6 text-center space-y-2 bg-muted/40 rounded-2xl">
+              <CheckSquare className="h-5 w-5 text-muted-foreground mx-auto" />
+              <p className="text-xs font-medium text-muted-foreground">
+                Aucune tâche ouverte dans vos parcours actifs.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {data.openTasks.slice(0, 6).map((task) => (
+                <Link
+                  key={task.id}
+                  href={ROUTES.MENTOR.PARCOURS}
+                  className="block p-3.5 rounded-2xl bg-muted/40 border border-border/60 hover:border-secondary/40 transition-colors space-y-1.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-bold text-foreground line-clamp-2">
+                      {task.titre}
+                    </p>
+                    <span
+                      className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                        task.status === "IN_PROGRESS"
+                          ? "bg-amber-50 text-amber-700 border border-amber-200"
+                          : "bg-slate-100 text-slate-700 border border-slate-200"
+                      }`}
+                    >
+                      {task.status === "IN_PROGRESS" ? "En cours" : "À faire"}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    {task.menteeName} · {task.programTitle}
+                  </p>
+                  {task.echeance && (
+                    <p className="text-[11px] text-secondary font-medium">
+                      Échéance :{" "}
+                      {new Date(task.echeance).toLocaleDateString("fr-FR", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </p>
+                  )}
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-2 p-6 rounded-3xl bg-white border border-border/80 shadow-2xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-foreground">
+              Mon calendrier
+            </h2>
+            <Link
+              href={ROUTES.MENTOR.CALENDAR}
+              className="text-xs font-semibold text-secondary hover:underline inline-flex items-center gap-1"
+            >
+              <span>Gérer mon agenda</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          <SessionsScheduleCalendar
+            sessions={data.sessions}
+            slots={data.availabilitySlots}
+            viewerRole="mentor"
+            defaultView="month-agenda"
+            compact
+          />
         </div>
       </div>
     </div>
