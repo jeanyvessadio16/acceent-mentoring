@@ -130,12 +130,18 @@ describe("UserSettingsPanel", () => {
       />
     );
 
-    fireEvent.change(screen.getByLabelText(/^nouveau mot de passe$/i), {
-      target: { value: "NouveauMotDePasse123!" },
-    });
-    fireEvent.change(screen.getByLabelText(/^confirmer le mot de passe$/i), {
-      target: { value: "NouveauMotDePasse123!" },
-    });
+    fireEvent.change(
+      screen.getByLabelText(/^nouveau mot de passe\s*\*?$/i),
+      {
+        target: { value: "NouveauMotDePasse123!" },
+      }
+    );
+    fireEvent.change(
+      screen.getByLabelText(/^confirmer le mot de passe\s*\*?$/i),
+      {
+        target: { value: "NouveauMotDePasse123!" },
+      }
+    );
     fireEvent.click(
       screen.getByRole("button", { name: /mettre à jour le mot de passe/i })
     );

@@ -95,7 +95,10 @@ export function ChangePasswordForm() {
               htmlFor="settings-new-password"
               className="font-semibold text-foreground block mb-1.5"
             >
-              Nouveau mot de passe
+              Nouveau mot de passe{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
             </label>
             <div className="relative">
               <input
@@ -132,7 +135,10 @@ export function ChangePasswordForm() {
               htmlFor="settings-confirm-password"
               className="font-semibold text-foreground block mb-1.5"
             >
-              Confirmer le mot de passe
+              Confirmer le mot de passe{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
             </label>
             <div className="relative">
               <input

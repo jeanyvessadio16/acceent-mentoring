@@ -307,7 +307,10 @@ export function DiagnosticForm({
 
           <div className="space-y-3">
             <label className="text-xs font-semibold text-foreground">
-              Situation professionnelle
+              Situation professionnelle{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {DIAGNOSTIC_SITUATION_OPTIONS.map((opt) => (
@@ -334,7 +337,10 @@ export function DiagnosticForm({
 
           <div className="space-y-3">
             <label className="text-xs font-semibold text-foreground">
-              Niveau d&apos;expérience global
+              Niveau d&apos;expérience global{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
             </label>
             <div className="grid grid-cols-3 gap-2.5">
               {DIAGNOSTIC_NIVEAU_OPTIONS.map((lvl) => (
@@ -383,7 +389,10 @@ export function DiagnosticForm({
 
           <div className="space-y-3">
             <label className="text-xs font-semibold text-foreground">
-              Grand domaine
+              Grand domaine{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {DIAGNOSTIC_DOMAINE_OPTIONS.map((dom) => (
@@ -410,7 +419,10 @@ export function DiagnosticForm({
 
           <div className="space-y-2">
             <label className="text-xs font-semibold text-foreground">
-              Secteur ou métier précis
+              Secteur ou métier précis{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
             </label>
             <input
               type="text"
@@ -462,7 +474,10 @@ export function DiagnosticForm({
 
           <div className="space-y-2">
             <label className="text-xs font-semibold text-foreground">
-              Quel est votre objectif prioritaire à atteindre dans ce parcours ? *
+              Quel est votre objectif prioritaire à atteindre dans ce parcours ?{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
             </label>
             <textarea
               rows={3}
@@ -586,7 +601,10 @@ export function DiagnosticForm({
 
           <div className="space-y-3">
             <label className="text-xs font-semibold text-foreground">
-              Type d&apos;accompagnement souhaité
+              Type d&apos;accompagnement souhaité{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
             </label>
             <div className="grid grid-cols-3 gap-2.5">
               {[
@@ -614,7 +632,10 @@ export function DiagnosticForm({
 
           <div className="space-y-3">
             <label className="text-xs font-semibold text-foreground">
-              Créneaux horaires disponibles
+              Créneaux horaires disponibles{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {[
@@ -643,7 +664,10 @@ export function DiagnosticForm({
 
           <div className="space-y-3">
             <label className="text-xs font-semibold text-foreground">
-              Canal de mentoring préféré
+              Canal de mentoring préféré{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
             </label>
             <div className="grid grid-cols-3 gap-2.5">
               {[

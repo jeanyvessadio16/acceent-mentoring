@@ -140,7 +140,12 @@ export function CreateMasterclassForm({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5">
-          <Label htmlFor="mc-title">Titre *</Label>
+          <Label htmlFor="mc-title">
+            Titre{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <Input
             id="mc-title"
             value={titre}
@@ -151,7 +156,12 @@ export function CreateMasterclassForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="mc-speaker">Intervenant *</Label>
+          <Label htmlFor="mc-speaker">
+            Intervenant{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <Input
             id="mc-speaker"
             value={intervenant}
@@ -162,7 +172,12 @@ export function CreateMasterclassForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="mc-cat">Catégorie *</Label>
+          <Label htmlFor="mc-cat">
+            Catégorie{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <Input
             id="mc-cat"
             value={categorie}
@@ -174,7 +189,12 @@ export function CreateMasterclassForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="mc-date">Date &amp; heure *</Label>
+          <Label htmlFor="mc-date">
+            Date &amp; heure{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <Input
             id="mc-date"
             type="datetime-local"
@@ -186,7 +206,12 @@ export function CreateMasterclassForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="mc-duration">Durée (minutes) *</Label>
+          <Label htmlFor="mc-duration">
+            Durée (minutes){" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <Input
             id="mc-duration"
             type="number"
@@ -283,7 +308,12 @@ export function CreateMasterclassForm({
         </div>
 
         <div className="md:col-span-2 space-y-1.5">
-          <Label htmlFor="mc-desc">Description *</Label>
+          <Label htmlFor="mc-desc">
+            Description{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <textarea
             id="mc-desc"
             value={description}

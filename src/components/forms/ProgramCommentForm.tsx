@@ -70,7 +70,10 @@ export function ProgramCommentForm({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <div className="sm:col-span-2 space-y-1">
           <Label htmlFor="prog-comment-content" className="text-xs">
-            Nouveau commentaire de suivi
+            Nouveau commentaire de suivi{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
           </Label>
           <Input
             id="prog-comment-content"

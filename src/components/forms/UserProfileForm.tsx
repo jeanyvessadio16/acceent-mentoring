@@ -431,7 +431,10 @@ export function UserProfileForm({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
               <label className="font-semibold text-foreground block mb-1.5">
-                Prénom <span className="text-red-500">*</span>
+                Prénom{" "}
+                <span className="text-destructive" aria-hidden="true">
+                  *
+                </span>
               </label>
               <input
                 type="text"
@@ -445,7 +448,10 @@ export function UserProfileForm({
 
             <div>
               <label className="font-semibold text-foreground block mb-1.5">
-                Nom <span className="text-red-500">*</span>
+                Nom{" "}
+                <span className="text-destructive" aria-hidden="true">
+                  *
+                </span>
               </label>
               <input
                 type="text"
@@ -477,7 +483,10 @@ export function UserProfileForm({
 
             <div>
               <label className="font-semibold text-foreground block mb-1.5">
-                Numéro de téléphone <span className="text-red-500">*</span>
+                Numéro de téléphone{" "}
+                <span className="text-destructive" aria-hidden="true">
+                  *
+                </span>
               </label>
               <input
                 type="tel"
@@ -490,7 +499,10 @@ export function UserProfileForm({
 
             <div>
               <label className="font-semibold text-foreground block mb-1.5">
-                Pays de résidence
+                Pays de résidence{" "}
+                <span className="text-destructive" aria-hidden="true">
+                  *
+                </span>
               </label>
               <input
                 type="text"

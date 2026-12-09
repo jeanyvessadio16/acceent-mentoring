@@ -278,7 +278,12 @@ export function BookSessionForm({
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="book-title">Titre de la session *</Label>
+          <Label htmlFor="book-title">
+            Titre de la session{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <Input
             id="book-title"
             value={titre}
@@ -290,7 +295,12 @@ export function BookSessionForm({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="space-y-1.5">
-            <Label htmlFor="book-date">Date *</Label>
+            <Label htmlFor="book-date">
+              Date{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
+            </Label>
             <Input
               id="book-date"
               type="date"
@@ -301,7 +311,12 @@ export function BookSessionForm({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="book-start">Début *</Label>
+            <Label htmlFor="book-start">
+              Début{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
+            </Label>
             <Input
               id="book-start"
               type="time"
@@ -312,7 +327,12 @@ export function BookSessionForm({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="book-end">Fin *</Label>
+            <Label htmlFor="book-end">
+              Fin{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
+            </Label>
             <Input
               id="book-end"
               type="time"

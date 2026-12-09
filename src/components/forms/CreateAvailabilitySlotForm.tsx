@@ -96,7 +96,10 @@ export function CreateAvailabilitySlotForm({
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
         <div className="sm:col-span-3 space-y-1">
           <Label htmlFor="slot-type" className="text-xs">
-            Fréquence
+            Fréquence{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
           </Label>
           <select
             id="slot-type"
@@ -112,7 +115,10 @@ export function CreateAvailabilitySlotForm({
         {isRecurring ? (
           <div className="sm:col-span-3 space-y-1">
             <Label htmlFor="slot-day" className="text-xs">
-              Jour
+              Jour{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
             </Label>
             <select
               id="slot-day"
@@ -130,7 +136,10 @@ export function CreateAvailabilitySlotForm({
         ) : (
           <div className="sm:col-span-3 space-y-1">
             <Label htmlFor="slot-date" className="text-xs">
-              Date
+              Date{" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
             </Label>
             <Input
               id="slot-date"
@@ -145,7 +154,10 @@ export function CreateAvailabilitySlotForm({
 
         <div className="sm:col-span-2 space-y-1">
           <Label htmlFor="slot-start" className="text-xs">
-            Début
+            Début{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
           </Label>
           <Input
             id="slot-start"
@@ -159,7 +171,10 @@ export function CreateAvailabilitySlotForm({
 
         <div className="sm:col-span-2 space-y-1">
           <Label htmlFor="slot-end" className="text-xs">
-            Fin
+            Fin{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
           </Label>
           <Input
             id="slot-end"

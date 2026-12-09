@@ -122,7 +122,12 @@ export function CreateOpportunityForm({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5">
-          <Label htmlFor="opp-title">Titre *</Label>
+          <Label htmlFor="opp-title">
+            Titre{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <Input
             id="opp-title"
             value={titre}
@@ -133,7 +138,12 @@ export function CreateOpportunityForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="opp-org">Organisation *</Label>
+          <Label htmlFor="opp-org">
+            Organisation{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <Input
             id="opp-org"
             value={organisation}
@@ -144,7 +154,12 @@ export function CreateOpportunityForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="opp-cat">Catégorie *</Label>
+          <Label htmlFor="opp-cat">
+            Catégorie{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <select
             id="opp-cat"
             value={categorie}
@@ -162,7 +177,12 @@ export function CreateOpportunityForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="opp-exp">Date limite *</Label>
+          <Label htmlFor="opp-exp">
+            Date limite{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <Input
             id="opp-exp"
             type="date"
@@ -196,7 +216,12 @@ export function CreateOpportunityForm({
         </div>
 
         <div className="md:col-span-2 space-y-1.5">
-          <Label htmlFor="opp-url">Lien de candidature *</Label>
+          <Label htmlFor="opp-url">
+            Lien de candidature{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <Input
             id="opp-url"
             type="url"
@@ -209,7 +234,12 @@ export function CreateOpportunityForm({
         </div>
 
         <div className="md:col-span-2 space-y-1.5">
-          <Label htmlFor="opp-desc">Description *</Label>
+          <Label htmlFor="opp-desc">
+            Description{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <textarea
             id="opp-desc"
             value={description}

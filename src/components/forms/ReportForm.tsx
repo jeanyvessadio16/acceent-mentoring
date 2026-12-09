@@ -64,7 +64,12 @@ export function ReportForm({
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <div className="space-y-1.5">
-        <Label htmlFor="report-motif">Motif du signalement *</Label>
+        <Label htmlFor="report-motif">
+          Motif du signalement{" "}
+          <span className="text-destructive" aria-hidden="true">
+            *
+          </span>
+        </Label>
         <textarea
           id="report-motif"
           value={motif}

@@ -210,7 +210,12 @@ export function MatchingWeightsForm({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="w-exp">Expertises (ex: 0.30)</Label>
+            <Label htmlFor="w-exp">
+              Expertises (ex: 0.30){" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
+            </Label>
             <Input
               id="w-exp"
               type="number"
@@ -225,7 +230,12 @@ export function MatchingWeightsForm({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="w-obj">Objectifs (ex: 0.25)</Label>
+            <Label htmlFor="w-obj">
+              Objectifs (ex: 0.25){" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
+            </Label>
             <Input
               id="w-obj"
               type="number"
@@ -240,7 +250,12 @@ export function MatchingWeightsForm({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="w-sec">Secteur (ex: 0.15)</Label>
+            <Label htmlFor="w-sec">
+              Secteur (ex: 0.15){" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
+            </Label>
             <Input
               id="w-sec"
               type="number"
@@ -255,7 +270,12 @@ export function MatchingWeightsForm({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="w-avail">Disponibilités (ex: 0.10)</Label>
+            <Label htmlFor="w-avail">
+              Disponibilités (ex: 0.10){" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
+            </Label>
             <Input
               id="w-avail"
               type="number"
@@ -270,7 +290,12 @@ export function MatchingWeightsForm({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="w-lang">Langues (ex: 0.10)</Label>
+            <Label htmlFor="w-lang">
+              Langues (ex: 0.10){" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
+            </Label>
             <Input
               id="w-lang"
               type="number"
@@ -285,7 +310,12 @@ export function MatchingWeightsForm({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="w-fmt">Format de mentoring (ex: 0.10)</Label>
+            <Label htmlFor="w-fmt">
+              Format de mentoring (ex: 0.10){" "}
+              <span className="text-destructive" aria-hidden="true">
+                *
+              </span>
+            </Label>
             <Input
               id="w-fmt"
               type="number"
@@ -400,7 +430,10 @@ export function MatchingWeightsForm({
                 htmlFor={`weight-${field.key}`}
                 className="text-xs font-bold text-foreground"
               >
-                {field.label}
+                {field.label}{" "}
+                <span className="text-destructive" aria-hidden="true">
+                  *
+                </span>
               </label>
               <div className="flex items-center gap-1">
                 <input

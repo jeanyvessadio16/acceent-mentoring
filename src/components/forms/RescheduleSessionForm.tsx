@@ -103,7 +103,12 @@ export function RescheduleSessionForm({
         }
       >
         <div className={showMeetingUrl ? "sm:col-span-3 space-y-1" : "sm:col-span-4 space-y-1"}>
-          <Label className="text-[11px]">Nouvelle date</Label>
+          <Label className="text-[11px]">
+            Nouvelle date{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <Input
             type="date"
             value={rescheduleDate}
@@ -113,7 +118,12 @@ export function RescheduleSessionForm({
           />
         </div>
         <div className="sm:col-span-2 space-y-1">
-          <Label className="text-[11px]">Début</Label>
+          <Label className="text-[11px]">
+            Début{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <Input
             type="time"
             value={rescheduleStart}
@@ -123,7 +133,12 @@ export function RescheduleSessionForm({
           />
         </div>
         <div className="sm:col-span-2 space-y-1">
-          <Label className="text-[11px]">Fin</Label>
+          <Label className="text-[11px]">
+            Fin{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <Input
             type="time"
             value={rescheduleEnd}

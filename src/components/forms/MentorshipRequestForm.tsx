@@ -82,7 +82,12 @@ export function MentorshipRequestForm({
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <div className="space-y-1.5">
-        <Label htmlFor="req-objectif">Objectif principal *</Label>
+        <Label htmlFor="req-objectif">
+          Objectif principal{" "}
+          <span className="text-destructive" aria-hidden="true">
+            *
+          </span>
+        </Label>
         <Input
           id="req-objectif"
           value={objectif}
@@ -94,7 +99,12 @@ export function MentorshipRequestForm({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="req-problematique">Problématique / Contexte *</Label>
+        <Label htmlFor="req-problematique">
+          Problématique / Contexte{" "}
+          <span className="text-destructive" aria-hidden="true">
+            *
+          </span>
+        </Label>
         <textarea
           id="req-problematique"
           value={problematique}
@@ -108,7 +118,12 @@ export function MentorshipRequestForm({
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="space-y-1.5">
-          <Label htmlFor="req-duree">Durée souhaitée</Label>
+          <Label htmlFor="req-duree">
+            Durée souhaitée{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <select
             id="req-duree"
             value={duree}
@@ -123,7 +138,12 @@ export function MentorshipRequestForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="req-frequence">Fréquence</Label>
+          <Label htmlFor="req-frequence">
+            Fréquence{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <select
             id="req-frequence"
             value={frequence}
@@ -137,7 +157,12 @@ export function MentorshipRequestForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="req-format">Format</Label>
+          <Label htmlFor="req-format">
+            Format{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>
+          </Label>
           <select
             id="req-format"
             value={format}
@@ -152,7 +177,12 @@ export function MentorshipRequestForm({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="req-message">Message de motivation au mentor *</Label>
+        <Label htmlFor="req-message">
+          Message de motivation au mentor{" "}
+          <span className="text-destructive" aria-hidden="true">
+            *
+          </span>
+        </Label>
         <textarea
           id="req-message"
           value={message}

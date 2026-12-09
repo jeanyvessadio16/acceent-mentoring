@@ -80,7 +80,9 @@ describe("Conformité F05 — Recommandations & Pondérations Admin", () => {
     });
     expect(saveBtn).not.toBeDisabled();
 
-    const expertiseInput = screen.getByLabelText("Expertise & expérience");
+    const expertiseInput = screen.getByLabelText(
+      /^Expertise & expérience\s*\*?$/i
+    );
     fireEvent.change(expertiseInput, { target: { value: "40" } });
 
     expect(screen.getByText("Total : 110 %")).toBeInTheDocument();

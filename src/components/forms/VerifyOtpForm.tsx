@@ -153,7 +153,10 @@ export function VerifyOtpForm() {
 
       <div className="space-y-1.5">
         <Label htmlFor="verify-type" className="text-foreground">
-          Type de vérification
+          Type de vérification{" "}
+          <span className="text-destructive" aria-hidden="true">
+            *
+          </span>
         </Label>
         <select
           id="verify-type"
