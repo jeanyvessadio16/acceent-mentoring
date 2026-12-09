@@ -92,7 +92,7 @@ export function ProgramResourceForm({
               )
             }
             aria-label="Type de ressource"
-            className="h-9 w-full rounded-xl border border-input bg-white px-2 text-xs"
+            className="h-9 w-full rounded-xl border border-input bg-background px-2 text-xs"
           >
             <option value="LINK">Lien</option>
             <option value="DOCUMENT">Document</option>

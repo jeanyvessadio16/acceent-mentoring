@@ -81,7 +81,7 @@ export function ProgramTaskForm({
           value={taskGoalId}
           onChange={(e) => setTaskGoalId(e.target.value)}
           aria-label="Rattacher à un objectif"
-          className="sm:col-span-3 h-9 rounded-xl border border-input bg-white px-2 text-xs"
+          className="sm:col-span-3 h-9 rounded-xl border border-input bg-background px-2 text-xs"
         >
           <option value="">Sans sous-objectif</option>
           {goals.map((g) => (

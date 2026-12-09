@@ -3,11 +3,11 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import {
+  Award,
   Users,
   ArrowRight,
   SlidersHorizontal,
   RefreshCw,
-  Sparkles,
 } from "lucide-react";
 import {
   getMatchingRecommendationsAction,
@@ -102,7 +102,7 @@ export function BeneficiaryRecommendedMentorsCard({
     <div className="p-6 rounded-3xl bg-white border border-border/80 shadow-2xs space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-secondary" />
+          <Award className="h-4 w-4 text-secondary" />
           <h3 className="text-base font-bold text-foreground">
             Mentors recommandés pour vous
           </h3>

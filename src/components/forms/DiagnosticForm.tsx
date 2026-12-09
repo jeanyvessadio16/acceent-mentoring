@@ -323,7 +323,7 @@ export function DiagnosticForm({
                   className={`text-left p-3.5 rounded-xl border transition-all ${
                     formData.situation === opt.value
                       ? "border-secondary bg-secondary/5 ring-1 ring-secondary"
-                      : "border-slate-200 hover:border-slate-300 bg-white"
+                      : "border-border hover:border-primary/40 bg-card"
                   }`}
                 >
                   <p className="text-xs font-bold text-foreground">{opt.label}</p>
@@ -405,7 +405,7 @@ export function DiagnosticForm({
                   className={`text-left p-3.5 rounded-xl border transition-all ${
                     formData.domaine === dom.value
                       ? "border-secondary bg-secondary/5 ring-1 ring-secondary"
-                      : "border-slate-200 hover:border-slate-300 bg-white"
+                      : "border-border hover:border-primary/40 bg-card"
                   }`}
                 >
                   <p className="text-xs font-bold text-foreground">{dom.label}</p>

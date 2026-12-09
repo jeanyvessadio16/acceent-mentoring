@@ -61,7 +61,7 @@ export function BookSessionButton({
           aria-modal="true"
           aria-labelledby="book-session-title"
         >
-          <div className="bg-white rounded-3xl border border-border shadow-xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-4">
+          <div className="bg-card rounded-3xl border border-border shadow-xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
               <div>
                 <h2
@@ -78,7 +78,7 @@ export function BookSessionButton({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Fermer"
-                className="p-1.5 rounded-full text-muted-foreground hover:bg-slate-100"
+                className="p-1.5 rounded-full text-muted-foreground hover:bg-muted"
               >
                 <X className="h-4 w-4" />
               </button>

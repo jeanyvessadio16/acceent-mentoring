@@ -77,7 +77,7 @@ export function MatchingFilterForm({
           value={minScore}
           onChange={(e) => setMinScore(e.target.value)}
           aria-label="Compatibilité minimale"
-          className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs"
+          className="h-9 rounded-xl border border-input bg-background px-2.5 text-xs"
         >
           <option value="">Compatibilité : Toutes</option>
           <option value="50">50% et plus</option>
@@ -90,7 +90,7 @@ export function MatchingFilterForm({
           onChange={(e) => setSecteur(e.target.value)}
           placeholder="Secteur..."
           aria-label="Filtrer par secteur"
-          className="h-9 rounded-xl text-xs bg-white"
+          className="h-9 rounded-xl text-xs bg-background"
         />
 
         <Input
@@ -98,7 +98,7 @@ export function MatchingFilterForm({
           onChange={(e) => setLangue(e.target.value)}
           placeholder="Langue..."
           aria-label="Filtrer par langue"
-          className="h-9 rounded-xl text-xs bg-white"
+          className="h-9 rounded-xl text-xs bg-background"
         />
 
         <select
@@ -109,7 +109,7 @@ export function MatchingFilterForm({
             )
           }
           aria-label="Format d'accompagnement"
-          className="h-9 rounded-xl border border-input bg-white px-2.5 text-xs"
+          className="h-9 rounded-xl border border-input bg-background px-2.5 text-xs"
         >
           <option value="">Tous les formats</option>
           <option value="INDIVIDUEL">Individuel</option>

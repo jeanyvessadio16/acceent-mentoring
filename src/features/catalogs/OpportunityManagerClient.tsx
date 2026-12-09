@@ -17,7 +17,10 @@ import {
   type OpportunityStatusValue,
 } from "@/lib/actions/catalogs";
 import { CreateOpportunityForm } from "@/components/forms/CreateOpportunityForm";
-import { formatOpportunityCategory } from "@/lib/utils/display-labels";
+import {
+  formatOpportunityCategory,
+  formatOpportunityStatus,
+} from "@/lib/utils/display-labels";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { Button } from "@/components/ui/button";
 
@@ -176,9 +179,9 @@ export function OpportunityManagerClient({
                     }
                     className="h-8 rounded-full border border-input bg-white px-3 text-xs font-semibold"
                   >
-                    <option value="ACTIVE">ACTIVE</option>
-                    <option value="EXPIRED">EXPIRED</option>
-                    <option value="ARCHIVED">ARCHIVED</option>
+                    <option value="ACTIVE">{formatOpportunityStatus("ACTIVE")}</option>
+                    <option value="EXPIRED">{formatOpportunityStatus("EXPIRED")}</option>
+                    <option value="ARCHIVED">{formatOpportunityStatus("ARCHIVED")}</option>
                   </select>
                   <button
                     type="button"

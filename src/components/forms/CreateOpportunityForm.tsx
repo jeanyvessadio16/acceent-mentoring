@@ -13,7 +13,7 @@ import {
   createOpportunitySchema,
   OPPORTUNITY_CATEGORY_VALUES,
 } from "@/lib/schemas/catalogs";
-import { getFirstZodError } from "@/lib/schemas/common";
+import { getFirstZodError, getZodFieldErrors } from "@/lib/schemas/common";
 import { formatOpportunityCategory } from "@/lib/utils/display-labels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,8 +40,18 @@ export function CreateOpportunityForm({
   const [typeContrat, setTypeContrat] = useState("");
   const [lienCandidature, setLienCandidature] = useState("");
   const [dateExpiration, setDateExpiration] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [localError, setLocalError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  function clearFieldError(field: string) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
 
   function reportError(message: string) {
     setLocalError(message);
@@ -51,13 +61,16 @@ export function CreateOpportunityForm({
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLocalError(null);
+    setFieldErrors({});
     onFeedback?.(null);
 
     const parsedExp = dateExpiration
       ? new Date(`${dateExpiration}T23:59:59`)
       : null;
     if (!parsedExp || Number.isNaN(parsedExp.getTime())) {
-      reportError("Veuillez indiquer une date limite valide.");
+      const msg = "Veuillez indiquer une date limite valide.";
+      setFieldErrors({ dateExpiration: msg });
+      reportError(msg);
       return;
     }
 
@@ -73,6 +86,7 @@ export function CreateOpportunityForm({
     });
 
     if (!parsed.success) {
+      setFieldErrors(getZodFieldErrors(parsed.error));
       reportError(getFirstZodError(parsed.error));
       return;
     }
@@ -92,6 +106,7 @@ export function CreateOpportunityForm({
       setTypeContrat("");
       setLienCandidature("");
       setDateExpiration("");
+      setFieldErrors({});
       onCreated(res.data);
       onFeedback?.({
         type: "success",
@@ -105,7 +120,7 @@ export function CreateOpportunityForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="bg-white rounded-3xl border border-border p-6 shadow-xs space-y-4"
+      className="bg-card rounded-3xl border border-border p-6 shadow-xs space-y-4"
     >
       <h2 className="text-base font-bold text-foreground">
         Publier une nouvelle opportunité
@@ -131,10 +146,19 @@ export function CreateOpportunityForm({
           <Input
             id="opp-title"
             value={titre}
-            onChange={(e) => setTitre(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("titre");
+              setTitre(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.titre)}
             required
-            className="rounded-xl"
+            className={`rounded-xl bg-background ${
+              fieldErrors.titre ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.titre && (
+            <p className="text-xs text-destructive">{fieldErrors.titre}</p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -147,10 +171,21 @@ export function CreateOpportunityForm({
           <Input
             id="opp-org"
             value={organisation}
-            onChange={(e) => setOrganisation(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("organisation");
+              setOrganisation(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.organisation)}
             required
-            className="rounded-xl"
+            className={`rounded-xl bg-background ${
+              fieldErrors.organisation ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.organisation && (
+            <p className="text-xs text-destructive">
+              {fieldErrors.organisation}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -163,10 +198,14 @@ export function CreateOpportunityForm({
           <select
             id="opp-cat"
             value={categorie}
-            onChange={(e) =>
-              setCategorie(e.target.value as OpportunityCategoryValue)
-            }
-            className="h-9 w-full rounded-xl border border-input bg-white px-3 text-sm"
+            onChange={(e) => {
+              clearFieldError("categorie");
+              setCategorie(e.target.value as OpportunityCategoryValue);
+            }}
+            aria-invalid={Boolean(fieldErrors.categorie)}
+            className={`h-9 w-full rounded-xl border bg-background text-foreground px-3 text-sm ${
+              fieldErrors.categorie ? "border-destructive" : "border-input"
+            }`}
           >
             {OPPORTUNITY_CATEGORY_VALUES.map((cat) => (
               <option key={cat} value={cat}>
@@ -174,6 +213,9 @@ export function CreateOpportunityForm({
               </option>
             ))}
           </select>
+          {fieldErrors.categorie && (
+            <p className="text-xs text-destructive">{fieldErrors.categorie}</p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -187,10 +229,21 @@ export function CreateOpportunityForm({
             id="opp-exp"
             type="date"
             value={dateExpiration}
-            onChange={(e) => setDateExpiration(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("dateExpiration");
+              setDateExpiration(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.dateExpiration)}
             required
-            className="rounded-xl"
+            className={`rounded-xl bg-background ${
+              fieldErrors.dateExpiration ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.dateExpiration && (
+            <p className="text-xs text-destructive">
+              {fieldErrors.dateExpiration}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -198,10 +251,21 @@ export function CreateOpportunityForm({
           <Input
             id="opp-loc"
             value={localisation}
-            onChange={(e) => setLocalisation(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("localisation");
+              setLocalisation(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.localisation)}
             placeholder="Ex : Dakar, Sénégal / À distance"
-            className="rounded-xl"
+            className={`rounded-xl bg-background ${
+              fieldErrors.localisation ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.localisation && (
+            <p className="text-xs text-destructive">
+              {fieldErrors.localisation}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -209,10 +273,21 @@ export function CreateOpportunityForm({
           <Input
             id="opp-contract"
             value={typeContrat}
-            onChange={(e) => setTypeContrat(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("typeContrat");
+              setTypeContrat(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.typeContrat)}
             placeholder="Ex : CDI, Stage 6 mois, Subvention"
-            className="rounded-xl"
+            className={`rounded-xl bg-background ${
+              fieldErrors.typeContrat ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.typeContrat && (
+            <p className="text-xs text-destructive">
+              {fieldErrors.typeContrat}
+            </p>
+          )}
         </div>
 
         <div className="md:col-span-2 space-y-1.5">
@@ -226,11 +301,22 @@ export function CreateOpportunityForm({
             id="opp-url"
             type="url"
             value={lienCandidature}
-            onChange={(e) => setLienCandidature(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("lienCandidature");
+              setLienCandidature(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.lienCandidature)}
             placeholder="https://..."
             required
-            className="rounded-xl"
+            className={`rounded-xl bg-background ${
+              fieldErrors.lienCandidature ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.lienCandidature && (
+            <p className="text-xs text-destructive">
+              {fieldErrors.lienCandidature}
+            </p>
+          )}
         </div>
 
         <div className="md:col-span-2 space-y-1.5">
@@ -243,11 +329,22 @@ export function CreateOpportunityForm({
           <textarea
             id="opp-desc"
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("description");
+              setDescription(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.description)}
             rows={3}
             required
-            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
+            className={`w-full rounded-xl border bg-background text-foreground px-3 py-2 text-sm ${
+              fieldErrors.description ? "border-destructive" : "border-input"
+            }`}
           />
+          {fieldErrors.description && (
+            <p className="text-xs text-destructive">
+              {fieldErrors.description}
+            </p>
+          )}
         </div>
       </div>
 

@@ -146,7 +146,7 @@ export function ResetPasswordForm({ className }: { className?: string }) {
             autoComplete="new-password"
             placeholder="Minimum 8 caractères"
             className={cn(
-              "h-11 bg-white pl-10 pr-10",
+              "h-11 bg-background pl-10 pr-10",
               errors.password &&
                 "border-destructive focus-visible:ring-destructive/20"
             )}
@@ -196,7 +196,7 @@ export function ResetPasswordForm({ className }: { className?: string }) {
             autoComplete="new-password"
             placeholder="Ressaisissez le mot de passe"
             className={cn(
-              "h-11 bg-white pl-10 pr-10",
+              "h-11 bg-background pl-10 pr-10",
               errors.confirmPassword &&
                 "border-destructive focus-visible:ring-destructive/20"
             )}

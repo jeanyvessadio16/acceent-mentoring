@@ -9,7 +9,7 @@ import {
   type MasterclassApiItem,
 } from "@/lib/actions/catalogs";
 import { createMasterclassSchema } from "@/lib/schemas/catalogs";
-import { getFirstZodError } from "@/lib/schemas/common";
+import { getFirstZodError, getZodFieldErrors } from "@/lib/schemas/common";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { readVisualFileAsDataUrl } from "@/lib/utils/visual-upload";
 import { Button } from "@/components/ui/button";
@@ -39,8 +39,18 @@ export function CreateMasterclassForm({
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [maxParticipants, setMaxParticipants] = useState("");
   const [description, setDescription] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [localError, setLocalError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  function clearFieldError(field: string) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
 
   function reportError(message: string) {
     setLocalError(message);
@@ -54,10 +64,12 @@ export function CreateMasterclassForm({
     if (!file) return;
     const parsed = await readVisualFileAsDataUrl(file);
     if (!parsed.ok) {
+      setFieldErrors((prev) => ({ ...prev, imageUrl: parsed.error }));
       reportError(parsed.error);
       e.target.value = "";
       return;
     }
+    clearFieldError("imageUrl");
     setLocalError(null);
     setImageBase64(parsed.dataUrl);
   }
@@ -65,11 +77,14 @@ export function CreateMasterclassForm({
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLocalError(null);
+    setFieldErrors({});
     onFeedback?.(null);
 
     const parsedDate = dateSession ? new Date(dateSession) : null;
     if (!parsedDate || Number.isNaN(parsedDate.getTime())) {
-      reportError("Veuillez sélectionner une date et une heure valides.");
+      const msg = "Veuillez sélectionner une date et une heure valides.";
+      setFieldErrors({ dateSession: msg });
+      reportError(msg);
       return;
     }
 
@@ -88,6 +103,7 @@ export function CreateMasterclassForm({
     });
 
     if (!parsed.success) {
+      setFieldErrors(getZodFieldErrors(parsed.error));
       reportError(getFirstZodError(parsed.error));
       return;
     }
@@ -111,6 +127,7 @@ export function CreateMasterclassForm({
       setImageBase64(null);
       setMaxParticipants("");
       setDescription("");
+      setFieldErrors({});
       onCreated(res.data);
       onFeedback?.({ type: "success", text: "Masterclass planifiée !" });
       router.refresh();
@@ -123,7 +140,7 @@ export function CreateMasterclassForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="bg-white rounded-3xl border border-border p-6 shadow-xs space-y-4"
+      className="bg-card rounded-3xl border border-border p-6 shadow-xs space-y-4"
     >
       <h2 className="text-base font-bold text-foreground">
         Planifier une masterclass
@@ -149,10 +166,19 @@ export function CreateMasterclassForm({
           <Input
             id="mc-title"
             value={titre}
-            onChange={(e) => setTitre(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("titre");
+              setTitre(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.titre)}
             required
-            className="rounded-xl"
+            className={`rounded-xl bg-background ${
+              fieldErrors.titre ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.titre && (
+            <p className="text-xs text-destructive">{fieldErrors.titre}</p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -165,10 +191,21 @@ export function CreateMasterclassForm({
           <Input
             id="mc-speaker"
             value={intervenant}
-            onChange={(e) => setIntervenant(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("intervenant");
+              setIntervenant(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.intervenant)}
             required
-            className="rounded-xl"
+            className={`rounded-xl bg-background ${
+              fieldErrors.intervenant ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.intervenant && (
+            <p className="text-xs text-destructive">
+              {fieldErrors.intervenant}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -181,11 +218,20 @@ export function CreateMasterclassForm({
           <Input
             id="mc-cat"
             value={categorie}
-            onChange={(e) => setCategorie(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("categorie");
+              setCategorie(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.categorie)}
             placeholder="Ex : Finance, Leadership, AgriTech"
             required
-            className="rounded-xl"
+            className={`rounded-xl bg-background ${
+              fieldErrors.categorie ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.categorie && (
+            <p className="text-xs text-destructive">{fieldErrors.categorie}</p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -199,10 +245,21 @@ export function CreateMasterclassForm({
             id="mc-date"
             type="datetime-local"
             value={dateSession}
-            onChange={(e) => setDateSession(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("dateSession");
+              setDateSession(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.dateSession)}
             required
-            className="rounded-xl"
+            className={`rounded-xl bg-background ${
+              fieldErrors.dateSession ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.dateSession && (
+            <p className="text-xs text-destructive">
+              {fieldErrors.dateSession}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -217,10 +274,19 @@ export function CreateMasterclassForm({
             type="number"
             min={15}
             value={duree}
-            onChange={(e) => setDuree(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("duree");
+              setDuree(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.duree)}
             required
-            className="rounded-xl"
+            className={`rounded-xl bg-background ${
+              fieldErrors.duree ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.duree && (
+            <p className="text-xs text-destructive">{fieldErrors.duree}</p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -230,9 +296,20 @@ export function CreateMasterclassForm({
             type="number"
             min={1}
             value={maxParticipants}
-            onChange={(e) => setMaxParticipants(e.target.value)}
-            className="rounded-xl"
+            onChange={(e) => {
+              clearFieldError("maxParticipants");
+              setMaxParticipants(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.maxParticipants)}
+            className={`rounded-xl bg-background ${
+              fieldErrors.maxParticipants ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.maxParticipants && (
+            <p className="text-xs text-destructive">
+              {fieldErrors.maxParticipants}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -241,10 +318,19 @@ export function CreateMasterclassForm({
             id="mc-live"
             type="url"
             value={lienLive}
-            onChange={(e) => setLienLive(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("lienLive");
+              setLienLive(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.lienLive)}
             placeholder="https://meet... (auto Google Meet si vide)"
-            className="rounded-xl"
+            className={`rounded-xl bg-background ${
+              fieldErrors.lienLive ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.lienLive && (
+            <p className="text-xs text-destructive">{fieldErrors.lienLive}</p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -253,13 +339,22 @@ export function CreateMasterclassForm({
             id="mc-replay"
             type="url"
             value={lienReplay}
-            onChange={(e) => setLienReplay(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("lienReplay");
+              setLienReplay(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.lienReplay)}
             placeholder="https://youtube..."
-            className="rounded-xl"
+            className={`rounded-xl bg-background ${
+              fieldErrors.lienReplay ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.lienReplay && (
+            <p className="text-xs text-destructive">{fieldErrors.lienReplay}</p>
+          )}
         </div>
 
-        <div className="md:col-span-2 space-y-2 rounded-2xl border border-border/80 bg-slate-50/60 p-4">
+        <div className="md:col-span-2 space-y-2 rounded-2xl border border-border/80 bg-muted/40 p-4">
           <Label className="text-xs font-semibold flex items-center gap-1.5">
             <ImagePlus className="h-3.5 w-3.5 text-primary" />
             Visuel / affiche de la session (optionnel — JPG, PNG ou WEBP, max 5 Mo)
@@ -269,19 +364,26 @@ export function CreateMasterclassForm({
               type="file"
               accept="image/jpeg,image/png,image/webp"
               onChange={handleVisualFileChange}
-              className="rounded-xl bg-white text-xs"
+              className="rounded-xl bg-background text-xs"
             />
             <Input
               type="url"
               value={imageUrl}
               onChange={(e) => {
+                clearFieldError("imageUrl");
                 setImageUrl(e.target.value);
                 if (e.target.value.trim()) setImageBase64(null);
               }}
+              aria-invalid={Boolean(fieldErrors.imageUrl)}
               placeholder="Ou coller un lien d'image https://..."
-              className="rounded-xl bg-white text-xs"
+              className={`rounded-xl bg-background text-xs ${
+                fieldErrors.imageUrl ? "border-destructive" : ""
+              }`}
             />
           </div>
+          {fieldErrors.imageUrl && (
+            <p className="text-xs text-destructive">{fieldErrors.imageUrl}</p>
+          )}
           {previewUrl && (
             <div className="flex items-center gap-3 pt-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -317,11 +419,22 @@ export function CreateMasterclassForm({
           <textarea
             id="mc-desc"
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("description");
+              setDescription(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.description)}
             rows={3}
             required
-            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
+            className={`w-full rounded-xl border bg-background text-foreground px-3 py-2 text-sm ${
+              fieldErrors.description ? "border-destructive" : "border-input"
+            }`}
           />
+          {fieldErrors.description && (
+            <p className="text-xs text-destructive">
+              {fieldErrors.description}
+            </p>
+          )}
         </div>
       </div>
 

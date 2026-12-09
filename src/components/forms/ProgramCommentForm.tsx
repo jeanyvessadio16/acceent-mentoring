@@ -94,7 +94,7 @@ export function ProgramCommentForm({
             aria-label="Tâche associée au commentaire"
             value={commentTargetTask}
             onChange={(e) => setCommentTargetTask(e.target.value)}
-            className="h-9 w-full rounded-xl border border-input bg-white px-2.5 text-xs"
+            className="h-9 w-full rounded-xl border border-input bg-background px-2.5 text-xs"
           >
             <option value="">Suivi général du parcours</option>
             {tasks.map((task) => (

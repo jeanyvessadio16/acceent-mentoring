@@ -444,7 +444,7 @@ export function MatchingWeightsForm({
                   step={1}
                   value={weightsPct[field.key]}
                   onChange={(e) => handleSliderChange(field.key, e.target.value)}
-                  className="w-16 h-8 rounded-lg border border-input bg-white px-2 text-right text-xs font-bold text-foreground"
+                  className="w-16 h-8 rounded-lg border border-input bg-background px-2 text-right text-xs font-bold text-foreground"
                 />
                 <span className="text-xs font-semibold text-muted-foreground">
                   %

@@ -161,7 +161,7 @@ export function VerifyOtpForm() {
         <select
           id="verify-type"
           disabled={isSubmitting}
-          className="h-10 w-full rounded-full border border-input bg-white px-3.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+          className="h-10 w-full rounded-full border border-input bg-background px-3.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
           {...register("type")}
         >
           <option value="signup">Confirmation d&apos;inscription</option>

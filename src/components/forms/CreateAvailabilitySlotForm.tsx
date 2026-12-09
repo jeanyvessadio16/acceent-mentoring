@@ -105,7 +105,7 @@ export function CreateAvailabilitySlotForm({
             id="slot-type"
             value={isRecurring ? "RECURRING" : "ONE_TIME"}
             onChange={(e) => setIsRecurring(e.target.value === "RECURRING")}
-            className="h-9 w-full rounded-xl border border-input bg-white px-3 text-xs"
+            className="h-9 w-full rounded-xl border border-input bg-background px-3 text-xs"
           >
             <option value="RECURRING">Hebdomadaire récurrent</option>
             <option value="ONE_TIME">Date spécifique</option>
@@ -124,7 +124,7 @@ export function CreateAvailabilitySlotForm({
               id="slot-day"
               value={dayOfWeek}
               onChange={(e) => setDayOfWeek(Number(e.target.value))}
-              className="h-9 w-full rounded-xl border border-input bg-white px-3 text-xs"
+              className="h-9 w-full rounded-xl border border-input bg-background px-3 text-xs"
             >
               {DAYS_OF_WEEK.map((d) => (
                 <option key={d.value} value={d.value}>

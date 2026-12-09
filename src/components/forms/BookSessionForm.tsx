@@ -9,7 +9,7 @@ import {
   type AvailabilitySlotApiItem,
 } from "@/lib/actions/sessions";
 import { ROUTES } from "@/lib/constants";
-import { getFirstZodError } from "@/lib/schemas/common";
+import { getFirstZodError, getZodFieldErrors } from "@/lib/schemas/common";
 import { bookSessionSchema } from "@/lib/schemas/sessions";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 import { readVisualFileAsDataUrl } from "@/lib/utils/visual-upload";
@@ -88,15 +88,27 @@ export function BookSessionForm({
   const [imageUrl, setImageUrl] = useState("");
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const selectedSlot = slots.find((s) => s.id === selectedSlotId) ?? null;
 
+  function clearFieldError(field: string) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
   function handleSelectSlot(slotId: string) {
     setSelectedSlotId(slotId);
     setErrorMessage(null);
+    clearFieldError("dateDebut");
+    clearFieldError("dateFin");
     const chosen = slots.find((s) => s.id === slotId);
     if (!chosen) return;
     setStartTime(chosen.startTime);
@@ -115,10 +127,12 @@ export function BookSessionForm({
     if (!file) return;
     const parsed = await readVisualFileAsDataUrl(file);
     if (!parsed.ok) {
+      setFieldErrors((prev) => ({ ...prev, imageUrl: parsed.error }));
       setErrorMessage(parsed.error);
       e.target.value = "";
       return;
     }
+    clearFieldError("imageUrl");
     setErrorMessage(null);
     setImageBase64(parsed.dataUrl);
   }
@@ -127,11 +141,16 @@ export function BookSessionForm({
     e.preventDefault();
     setErrorMessage(null);
     setSuccessMessage(null);
+    setFieldErrors({});
 
     if (!titre.trim() || !date || !startTime || !endTime) {
-      setErrorMessage(
-        "Merci de renseigner le titre, la date et l'horaire souhaités."
-      );
+      const msg =
+        "Merci de renseigner le titre, la date et l'horaire souhaités.";
+      setFieldErrors({
+        ...(!titre.trim() ? { titre: "Veuillez indiquer un titre." } : {}),
+        ...(!date ? { dateDebut: "Veuillez choisir une date." } : {}),
+      });
+      setErrorMessage(msg);
       return;
     }
 
@@ -141,19 +160,19 @@ export function BookSessionForm({
         const pickedDay = new Date(y, (m || 1) - 1, d || 1).getDay();
         if (pickedDay !== selectedSlot.dayOfWeek) {
           const dayLabel = DAY_NAMES[selectedSlot.dayOfWeek] ?? "ce jour";
-          setErrorMessage(
-            `Ce créneau récurrent est réservé au ${dayLabel}. Veuillez choisir un ${dayLabel} ou passer en « Sélection libre ».`
-          );
+          const msg = `Ce créneau récurrent est réservé au ${dayLabel}. Veuillez choisir un ${dayLabel} ou passer en « Sélection libre ».`;
+          setFieldErrors({ dateDebut: msg });
+          setErrorMessage(msg);
           return;
         }
       } else if (!selectedSlot.isRecurring && selectedSlot.specificDate) {
         const expectedDate = selectedSlot.specificDate.slice(0, 10);
         if (date !== expectedDate) {
-          setErrorMessage(
-            `Ce créneau ponctuel est fixé au ${new Date(
-              selectedSlot.specificDate
-            ).toLocaleDateString("fr-FR")}.`
-          );
+          const msg = `Ce créneau ponctuel est fixé au ${new Date(
+            selectedSlot.specificDate
+          ).toLocaleDateString("fr-FR")}.`;
+          setFieldErrors({ dateDebut: msg });
+          setErrorMessage(msg);
           return;
         }
       }
@@ -166,9 +185,10 @@ export function BookSessionForm({
       Number.isNaN(endIso.getTime()) ||
       endIso <= startIso
     ) {
-      setErrorMessage(
-        "L'heure de fin doit être strictement postérieure à l'heure de début."
-      );
+      const msg =
+        "L'heure de fin doit être strictement postérieure à l'heure de début.";
+      setFieldErrors({ dateFin: msg });
+      setErrorMessage(msg);
       return;
     }
 
@@ -186,6 +206,7 @@ export function BookSessionForm({
     });
 
     if (!parsed.success) {
+      setFieldErrors(getZodFieldErrors(parsed.error));
       setErrorMessage(getFirstZodError(parsed.error));
       return;
     }
@@ -228,6 +249,8 @@ export function BookSessionForm({
               setStartTime(chosenSlot.startTime);
               setEndTime(chosenSlot.endTime);
               setErrorMessage(null);
+              clearFieldError("dateDebut");
+              clearFieldError("dateFin");
             }}
           />
 
@@ -239,7 +262,7 @@ export function BookSessionForm({
               id="slot-picker"
               value={selectedSlotId}
               onChange={(e) => handleSelectSlot(e.target.value)}
-              className="h-9 w-full rounded-xl border border-input bg-white px-3 text-xs"
+              className="h-9 w-full rounded-xl border border-input bg-background text-foreground px-3 text-xs"
             >
               <option value="">
                 -- Sélection libre ou choisir un créneau --
@@ -267,7 +290,7 @@ export function BookSessionForm({
           </div>
         </div>
       ) : (
-        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-muted-foreground flex items-center gap-2">
+        <div className="p-3 rounded-xl bg-muted/50 border border-border text-xs text-muted-foreground flex items-center gap-2">
           <Clock className="h-4 w-4 shrink-0" />
           <span>
             Ce mentor n&apos;a pas encore listé de créneaux fixes : proposez
@@ -287,10 +310,19 @@ export function BookSessionForm({
           <Input
             id="book-title"
             value={titre}
-            onChange={(e) => setTitre(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("titre");
+              setTitre(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.titre)}
             required
-            className="rounded-xl"
+            className={`rounded-xl bg-background ${
+              fieldErrors.titre ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.titre && (
+            <p className="text-xs text-destructive">{fieldErrors.titre}</p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -305,10 +337,21 @@ export function BookSessionForm({
               id="book-date"
               type="date"
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(e) => {
+                clearFieldError("dateDebut");
+                setDate(e.target.value);
+              }}
+              aria-invalid={Boolean(fieldErrors.dateDebut)}
               required
-              className="rounded-xl"
+              className={`rounded-xl bg-background ${
+                fieldErrors.dateDebut ? "border-destructive" : ""
+              }`}
             />
+            {fieldErrors.dateDebut && (
+              <p className="text-xs text-destructive">
+                {fieldErrors.dateDebut}
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="book-start">
@@ -321,9 +364,15 @@ export function BookSessionForm({
               id="book-start"
               type="time"
               value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
+              onChange={(e) => {
+                clearFieldError("dateDebut");
+                setStartTime(e.target.value);
+              }}
+              aria-invalid={Boolean(fieldErrors.dateDebut)}
               required
-              className="rounded-xl"
+              className={`rounded-xl bg-background ${
+                fieldErrors.dateDebut ? "border-destructive" : ""
+              }`}
             />
           </div>
           <div className="space-y-1.5">
@@ -337,10 +386,19 @@ export function BookSessionForm({
               id="book-end"
               type="time"
               value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
+              onChange={(e) => {
+                clearFieldError("dateFin");
+                setEndTime(e.target.value);
+              }}
+              aria-invalid={Boolean(fieldErrors.dateFin)}
               required
-              className="rounded-xl"
+              className={`rounded-xl bg-background ${
+                fieldErrors.dateFin ? "border-destructive" : ""
+              }`}
             />
+            {fieldErrors.dateFin && (
+              <p className="text-xs text-destructive">{fieldErrors.dateFin}</p>
+            )}
           </div>
         </div>
 
@@ -350,17 +408,26 @@ export function BookSessionForm({
             id="book-url"
             type="url"
             value={meetingUrl}
-            onChange={(e) => setMeetingUrl(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("meetingUrl");
+              setMeetingUrl(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.meetingUrl)}
             placeholder="https://meet.google.com/..."
-            className="rounded-xl"
+            className={`rounded-xl bg-background ${
+              fieldErrors.meetingUrl ? "border-destructive" : ""
+            }`}
           />
+          {fieldErrors.meetingUrl && (
+            <p className="text-xs text-destructive">{fieldErrors.meetingUrl}</p>
+          )}
           <p className="text-[11px] text-muted-foreground">
             Laissez vide pour générer automatiquement un lien Google Meet si
             Google Agenda est connecté.
           </p>
         </div>
 
-        <div className="space-y-2 rounded-2xl border border-border/80 bg-slate-50/60 p-3.5">
+        <div className="space-y-2 rounded-2xl border border-border/80 bg-muted/40 p-3.5">
           <Label className="text-xs font-semibold flex items-center gap-1.5">
             <ImagePlus className="h-3.5 w-3.5 text-primary" />
             Visuel de la session (optionnel — JPG, PNG, WEBP max 5 Mo)
@@ -370,19 +437,26 @@ export function BookSessionForm({
               type="file"
               accept="image/jpeg,image/png,image/webp"
               onChange={handleVisualFileChange}
-              className="rounded-xl bg-white text-xs"
+              className="rounded-xl bg-background text-xs"
             />
             <Input
               type="url"
               value={imageUrl}
               onChange={(e) => {
+                clearFieldError("imageUrl");
                 setImageUrl(e.target.value);
                 if (e.target.value.trim()) setImageBase64(null);
               }}
+              aria-invalid={Boolean(fieldErrors.imageUrl)}
               placeholder="Ou lien d'image https://..."
-              className="rounded-xl bg-white text-xs"
+              className={`rounded-xl bg-background text-xs ${
+                fieldErrors.imageUrl ? "border-destructive" : ""
+              }`}
             />
           </div>
+          {fieldErrors.imageUrl && (
+            <p className="text-xs text-destructive">{fieldErrors.imageUrl}</p>
+          )}
           {(imageBase64 || sanitizeExternalUrl(imageUrl)) && (
             <div className="flex items-center gap-2.5 pt-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -410,11 +484,20 @@ export function BookSessionForm({
           <textarea
             id="book-notes"
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={(e) => {
+              clearFieldError("notes");
+              setNotes(e.target.value);
+            }}
+            aria-invalid={Boolean(fieldErrors.notes)}
             rows={2}
             placeholder="Sujets à aborder pendant cette session..."
-            className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
+            className={`w-full rounded-xl border bg-background text-foreground px-3 py-2 text-sm ${
+              fieldErrors.notes ? "border-destructive" : "border-input"
+            }`}
           />
+          {fieldErrors.notes && (
+            <p className="text-xs text-destructive">{fieldErrors.notes}</p>
+          )}
         </div>
 
         {errorMessage && (

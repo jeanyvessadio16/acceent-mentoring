@@ -48,6 +48,26 @@ const OPPORTUNITY_CATEGORY_LABELS: Record<string, string> = {
   EVENEMENT: "Événement",
 };
 
+const MASTERCLASS_STATUS_LABELS: Record<string, string> = {
+  UPCOMING: "À venir",
+  LIVE: "En direct",
+  COMPLETED: "Terminée",
+  CANCELLED: "Annulée",
+};
+
+const OPPORTUNITY_STATUS_LABELS: Record<string, string> = {
+  ACTIVE: "Active",
+  EXPIRED: "Expirée",
+  ARCHIVED: "Archivée",
+};
+
+const REPORT_STATUS_LABELS: Record<string, string> = {
+  PENDING: "En attente",
+  REVIEWED: "En cours d'examen",
+  RESOLVED: "Résolu",
+  DISMISSED: "Classé sans suite",
+};
+
 export function formatTaskStatus(status?: string | null): string {
   if (!status) return "À faire";
   return TASK_STATUS_LABELS[status] ?? status;
@@ -76,4 +96,19 @@ export function formatResourceType(type?: string | null): string {
 export function formatOpportunityCategory(category?: string | null): string {
   if (!category) return "Opportunité";
   return OPPORTUNITY_CATEGORY_LABELS[category] ?? category;
+}
+
+export function formatMasterclassStatus(status?: string | null): string {
+  if (!status) return "À venir";
+  return MASTERCLASS_STATUS_LABELS[status] ?? status;
+}
+
+export function formatOpportunityStatus(status?: string | null): string {
+  if (!status) return "Active";
+  return OPPORTUNITY_STATUS_LABELS[status] ?? status;
+}
+
+export function formatReportStatus(status?: string | null): string {
+  if (!status) return "En attente";
+  return REPORT_STATUS_LABELS[status] ?? status;
 }

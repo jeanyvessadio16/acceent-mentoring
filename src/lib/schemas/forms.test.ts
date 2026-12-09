@@ -22,6 +22,7 @@ import {
   sendMessageSchema,
   sessionFeedbackSchema,
 } from "./index";
+import { getZodFieldErrors } from "./common";
 
 describe("resetPasswordSchema", () => {
   it("valide un mot de passe fort identique et rejette un mot de passe faible", () => {
@@ -305,5 +306,22 @@ describe("deleteAccountConfirmSchema", () => {
     expect(
       deleteAccountConfirmSchema.safeParse({ confirmation: "CONFIRMER" }).success
     ).toBe(false);
+  });
+});
+
+describe("getZodFieldErrors", () => {
+  it("extrait le premier message par champ en ignorant les erreurs sans chemin et sans écraser la première erreur", () => {
+    const res = resetPasswordSchema.safeParse({
+      password: "abc",
+      confirmPassword: "xyz",
+    });
+
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      const map = getZodFieldErrors(res.error);
+      expect(map.password).toBeTruthy();
+      expect(typeof map.password).toBe("string");
+      expect(map.confirmPassword).toBeTruthy();
+    }
   });
 });

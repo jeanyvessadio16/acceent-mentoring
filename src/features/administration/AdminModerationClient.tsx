@@ -10,6 +10,7 @@ import {
 } from "@/lib/actions/catalogs";
 import { AdminReportDecisionForm } from "@/components/forms/AdminReportDecisionForm";
 import { MatchingWeightsForm } from "@/components/forms/MatchingWeightsForm";
+import { formatReportStatus } from "@/lib/utils/display-labels";
 
 interface AdminModerationClientProps {
   initialReports: ReportApiItem[];
@@ -83,7 +84,7 @@ export function AdminModerationClient({
                       : "bg-white text-muted-foreground border-border"
                   }`}
                 >
-                  {st === "ALL" ? "Tous" : st}
+                  {st === "ALL" ? "Tous" : formatReportStatus(st)}
                 </button>
               )
             )}
@@ -113,7 +114,7 @@ export function AdminModerationClient({
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${badgeClass}`}
                         >
-                          {rep.status}
+                          {formatReportStatus(rep.status)}
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground">

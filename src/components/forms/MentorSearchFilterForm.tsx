@@ -81,7 +81,7 @@ export function MentorSearchFilterForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="bg-white rounded-3xl border border-border p-5 sm:p-6 shadow-xs space-y-4"
+      className="bg-card rounded-3xl border border-border p-5 sm:p-6 shadow-xs space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-sm font-bold text-foreground">
@@ -149,7 +149,7 @@ export function MentorSearchFilterForm({
             )
           }
           aria-label="Format de mentoring"
-          className="h-9 w-full rounded-xl border border-input bg-white px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+          className="h-9 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
         >
           <option value="">Tous les formats</option>
           <option value="INDIVIDUEL">Mentoring individuel</option>

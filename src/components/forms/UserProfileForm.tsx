@@ -20,7 +20,7 @@ import {
   uploadMentorCvAction,
   type UserFullProfile,
 } from "@/lib/actions/profile";
-import { getFirstZodError } from "@/lib/schemas/common";
+import { getFirstZodError, getZodFieldErrors } from "@/lib/schemas/common";
 import {
   profileUpdateSchema,
   type PublicProfileField,
@@ -234,6 +234,16 @@ export function UserProfileForm({
     profile.mentorProfile?.signedCvUrl || null
   );
   const [isUploadingCv, setIsUploadingCv] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const clearFieldError = (field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const initials =
     `${firstName?.charAt(0) || ""}${lastName?.charAt(0) || ""}`.toUpperCase() ||
@@ -364,8 +374,10 @@ export function UserProfileForm({
         : {}),
     };
 
+    setFieldErrors({});
     const parsed = profileUpdateSchema.safeParse(payload);
     if (!parsed.success) {
+      setFieldErrors(getZodFieldErrors(parsed.error));
       onFeedback({
         type: "error",
         message: getFirstZodError(
@@ -418,7 +430,7 @@ export function UserProfileForm({
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
       {/* SECTION 1 : IDENTITÉ & COORDONNÉES */}
       {activeTab === "identity" && (
-        <div className="bg-white rounded-3xl p-6 border border-border shadow-xs space-y-5 animate-in fade-in-50">
+        <div className="bg-card rounded-3xl p-6 border border-border shadow-xs space-y-5 animate-in fade-in-50">
           <div>
             <h3 className="text-base font-bold text-foreground">
               Informations Personnelles
@@ -439,11 +451,22 @@ export function UserProfileForm({
               <input
                 type="text"
                 required
+                aria-invalid={Boolean(fieldErrors.firstName)}
                 value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                onChange={(e) => {
+                  setFirstName(e.target.value);
+                  clearFieldError("firstName");
+                }}
+                className={`w-full px-3.5 py-2.5 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary ${
+                  fieldErrors.firstName ? "border-destructive" : "border-border"
+                }`}
                 placeholder="Votre prénom"
               />
+              {fieldErrors.firstName ? (
+                <p className="text-xs text-destructive mt-1">
+                  {fieldErrors.firstName}
+                </p>
+              ) : null}
             </div>
 
             <div>
@@ -456,17 +479,28 @@ export function UserProfileForm({
               <input
                 type="text"
                 required
+                aria-invalid={Boolean(fieldErrors.lastName)}
                 value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                onChange={(e) => {
+                  setLastName(e.target.value);
+                  clearFieldError("lastName");
+                }}
+                className={`w-full px-3.5 py-2.5 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary ${
+                  fieldErrors.lastName ? "border-destructive" : "border-border"
+                }`}
                 placeholder="Votre nom"
               />
+              {fieldErrors.lastName ? (
+                <p className="text-xs text-destructive mt-1">
+                  {fieldErrors.lastName}
+                </p>
+              ) : null}
             </div>
 
             <div>
               <label className="font-semibold text-foreground block mb-1.5">
                 Adresse Email{" "}
-                <span className="text-slate-400 font-normal">
+                <span className="text-muted-foreground font-normal">
                   (Compte vérifié)
                 </span>
               </label>
@@ -474,7 +508,7 @@ export function UserProfileForm({
                 type="email"
                 disabled
                 value={profile.email}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-slate-50 text-slate-500 text-sm cursor-not-allowed"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-muted/50 text-muted-foreground text-sm cursor-not-allowed"
               />
               <span className="text-[10px] text-muted-foreground mt-1 block">
                 L&apos;adresse email est liée à vos identifiants d&apos;accès.
@@ -490,11 +524,22 @@ export function UserProfileForm({
               </label>
               <input
                 type="tel"
+                aria-invalid={Boolean(fieldErrors.phone)}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  clearFieldError("phone");
+                }}
+                className={`w-full px-3.5 py-2.5 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary ${
+                  fieldErrors.phone ? "border-destructive" : "border-border"
+                }`}
                 placeholder="Votre numéro de téléphone"
               />
+              {fieldErrors.phone ? (
+                <p className="text-xs text-destructive mt-1">
+                  {fieldErrors.phone}
+                </p>
+              ) : null}
             </div>
 
             <div>
@@ -506,11 +551,22 @@ export function UserProfileForm({
               </label>
               <input
                 type="text"
+                aria-invalid={Boolean(fieldErrors.pays)}
                 value={pays}
-                onChange={(e) => setPays(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                onChange={(e) => {
+                  setPays(e.target.value);
+                  clearFieldError("pays");
+                }}
+                className={`w-full px-3.5 py-2.5 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary ${
+                  fieldErrors.pays ? "border-destructive" : "border-border"
+                }`}
                 placeholder="Votre pays de résidence"
               />
+              {fieldErrors.pays ? (
+                <p className="text-xs text-destructive mt-1">
+                  {fieldErrors.pays}
+                </p>
+              ) : null}
             </div>
 
             <div>
@@ -519,11 +575,22 @@ export function UserProfileForm({
               </label>
               <input
                 type="text"
+                aria-invalid={Boolean(fieldErrors.ville)}
                 value={ville}
-                onChange={(e) => setVille(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                onChange={(e) => {
+                  setVille(e.target.value);
+                  clearFieldError("ville");
+                }}
+                className={`w-full px-3.5 py-2.5 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary ${
+                  fieldErrors.ville ? "border-destructive" : "border-border"
+                }`}
                 placeholder="Votre ville ou région"
               />
+              {fieldErrors.ville ? (
+                <p className="text-xs text-destructive mt-1">
+                  {fieldErrors.ville}
+                </p>
+              ) : null}
             </div>
 
             <div className="sm:col-span-2">
@@ -629,7 +696,7 @@ export function UserProfileForm({
 
       {/* SECTION 2 : DÉMOGRAPHIE & INCLUSION */}
       {activeTab === "inclusion" && (
-        <div className="bg-white rounded-3xl p-6 border border-border shadow-xs space-y-5 animate-in fade-in-50">
+        <div className="bg-card rounded-3xl p-6 border border-border shadow-xs space-y-5 animate-in fade-in-50">
           <div>
             <h3 className="text-base font-bold text-foreground">
               Profil Démographique &amp; Inclusion Sociale
@@ -658,13 +725,22 @@ export function UserProfileForm({
                 type="number"
                 min={15}
                 max={100}
+                aria-invalid={Boolean(fieldErrors.age)}
                 value={age}
-                onChange={(e) =>
-                  setAge(e.target.value === "" ? "" : Number(e.target.value))
-                }
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                onChange={(e) => {
+                  setAge(e.target.value === "" ? "" : Number(e.target.value));
+                  clearFieldError("age");
+                }}
+                className={`w-full px-3.5 py-2.5 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary ${
+                  fieldErrors.age ? "border-destructive" : "border-border"
+                }`}
                 placeholder="Votre âge"
               />
+              {fieldErrors.age ? (
+                <p className="text-xs text-destructive mt-1">
+                  {fieldErrors.age}
+                </p>
+              ) : null}
             </div>
 
             <div>
@@ -676,7 +752,7 @@ export function UserProfileForm({
                 onChange={(e) =>
                   setSexe(e.target.value as "HOMME" | "FEMME" | "")
                 }
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               >
                 <option value="">Sélectionnez votre sexe</option>
                 <option value="FEMME">Femme</option>
@@ -693,7 +769,7 @@ export function UserProfileForm({
                 onChange={(e) =>
                   setMilieuResidence(e.target.value as "RURAL" | "URBAIN" | "")
                 }
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               >
                 <option value="">Sélectionnez le milieu</option>
                 <option value="URBAIN">
@@ -703,7 +779,7 @@ export function UserProfileForm({
               </select>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-50 border border-border flex items-center justify-between">
+            <div className="p-4 rounded-2xl bg-muted/40 border border-border flex items-center justify-between">
               <div>
                 <span className="font-semibold text-foreground block">
                   Situation de Handicap (SDH)
@@ -728,7 +804,7 @@ export function UserProfileForm({
 
       {/* SECTION 3 : FORMATION & CARRIÈRE */}
       {activeTab === "career" && (
-        <div className="bg-white rounded-3xl p-6 border border-border shadow-xs space-y-5 animate-in fade-in-50">
+        <div className="bg-card rounded-3xl p-6 border border-border shadow-xs space-y-5 animate-in fade-in-50">
           <div>
             <h3 className="text-base font-bold text-foreground">
               Parcours, Études &amp; Expérience
@@ -746,7 +822,7 @@ export function UserProfileForm({
               <select
                 value={niveauEtude}
                 onChange={(e) => setNiveauEtude(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               >
                 <option value="">Sélectionnez votre niveau</option>
                 <option value="Enseignement secondaire">
@@ -777,7 +853,7 @@ export function UserProfileForm({
               <select
                 value={secteurActivite}
                 onChange={(e) => setSecteurActivite(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               >
                 <option value="">Sélectionnez votre secteur</option>
                 <option value="Technologies de l'Information & Digital">
@@ -820,11 +896,24 @@ export function UserProfileForm({
               <input
                 type="number"
                 min={0}
-                max={50}
+                max={60}
+                aria-invalid={Boolean(fieldErrors.anneesExperience)}
                 value={anneesExperience}
-                onChange={(e) => setAnneesExperience(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                onChange={(e) => {
+                  setAnneesExperience(Number(e.target.value));
+                  clearFieldError("anneesExperience");
+                }}
+                className={`w-full px-3.5 py-2.5 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary ${
+                  fieldErrors.anneesExperience
+                    ? "border-destructive"
+                    : "border-border"
+                }`}
               />
+              {fieldErrors.anneesExperience ? (
+                <p className="text-xs text-destructive mt-1">
+                  {fieldErrors.anneesExperience}
+                </p>
+              ) : null}
             </div>
 
             <div>
@@ -836,7 +925,7 @@ export function UserProfileForm({
                 value={disponibilite}
                 onChange={(e) => setDisponibilite(e.target.value)}
                 placeholder="Vos créneaux de disponibilité"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               />
             </div>
           </div>
@@ -845,7 +934,7 @@ export function UserProfileForm({
 
       {/* SECTION 4 : COMPÉTENCES & OBJECTIFS */}
       {activeTab === "skills" && (
-        <div className="bg-white rounded-3xl p-6 border border-border shadow-xs space-y-6 animate-in fade-in-50">
+        <div className="bg-card rounded-3xl p-6 border border-border shadow-xs space-y-6 animate-in fade-in-50">
           <div className="space-y-3">
             <div>
               <h4 className="font-bold text-sm text-foreground">
@@ -1162,7 +1251,7 @@ export function UserProfileForm({
 
       {/* SECTION 5 : PROFIL MENTOR (SI MENTOR / EXPERT) */}
       {isMentorOrExpert && activeTab === "mentor" && (
-        <div className="bg-white rounded-3xl p-6 border border-border shadow-xs space-y-5 animate-in fade-in-50">
+        <div className="bg-card rounded-3xl p-6 border border-border shadow-xs space-y-5 animate-in fade-in-50">
           <div>
             <h3 className="text-base font-bold text-foreground">
               Profil Mentorat &amp; Expérience
@@ -1173,7 +1262,7 @@ export function UserProfileForm({
           </div>
 
           {profile.mentorProfile && (
-            <div className="p-4 rounded-2xl bg-slate-50 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="p-4 rounded-2xl bg-muted/40 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <span className="text-xs font-bold text-foreground block">
                   Recevoir de nouvelles demandes de mentorat
@@ -1240,7 +1329,7 @@ export function UserProfileForm({
                     e.target.value as "INDIVIDUEL" | "COLLECTIF" | "LES_DEUX"
                   )
                 }
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               >
                 <option value="INDIVIDUEL">Individuel (One-to-One)</option>
                 <option value="COLLECTIF">
@@ -1256,11 +1345,24 @@ export function UserProfileForm({
               </label>
               <input
                 type="url"
+                aria-invalid={Boolean(fieldErrors.linkedinUrl)}
                 value={linkedinUrl}
-                onChange={(e) => setLinkedinUrl(e.target.value)}
+                onChange={(e) => {
+                  setLinkedinUrl(e.target.value);
+                  clearFieldError("linkedinUrl");
+                }}
                 placeholder="Lien vers votre profil LinkedIn"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                className={`w-full px-3.5 py-2.5 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary ${
+                  fieldErrors.linkedinUrl
+                    ? "border-destructive"
+                    : "border-border"
+                }`}
               />
+              {fieldErrors.linkedinUrl ? (
+                <p className="text-xs text-destructive mt-1">
+                  {fieldErrors.linkedinUrl}
+                </p>
+              ) : null}
             </div>
 
             <div className="sm:col-span-2">
@@ -1269,11 +1371,24 @@ export function UserProfileForm({
               </label>
               <textarea
                 rows={4}
+                aria-invalid={Boolean(fieldErrors.biographie)}
                 value={biographie}
-                onChange={(e) => setBiographie(e.target.value)}
+                onChange={(e) => {
+                  setBiographie(e.target.value);
+                  clearFieldError("biographie");
+                }}
                 placeholder="Décrivez votre parcours, vos réussites et comment vous souhaitez accompagner les jeunes talents..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-y"
+                className={`w-full px-3.5 py-2.5 rounded-xl border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary resize-y ${
+                  fieldErrors.biographie
+                    ? "border-destructive"
+                    : "border-border"
+                }`}
               />
+              {fieldErrors.biographie ? (
+                <p className="text-xs text-destructive mt-1">
+                  {fieldErrors.biographie}
+                </p>
+              ) : null}
             </div>
 
             <div className="sm:col-span-2 space-y-2 pt-2 border-t border-border/70">
@@ -1598,7 +1713,7 @@ export function UserProfileForm({
       )}
 
       {/* BOUTON D'ENREGISTREMENT BAS DE PAGE */}
-      <div className="p-4 bg-white rounded-2xl border border-border shadow-xs flex items-center justify-between">
+      <div className="p-4 bg-card rounded-2xl border border-border shadow-xs flex items-center justify-between">
         <p className="text-xs text-muted-foreground hidden sm:block">
           Vos modifications sont immédiatement enregistrées dans la base de données.
         </p>

@@ -112,7 +112,7 @@ export function SendMessageForm({
   }
 
   return (
-    <div className="border-t border-border bg-white">
+    <div className="border-t border-border bg-card">
       {localError && !onError && (
         <p className="px-4 pt-2 text-xs font-medium text-red-600">
           {localError}

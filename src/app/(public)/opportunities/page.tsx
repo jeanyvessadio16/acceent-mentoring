@@ -12,6 +12,7 @@ import {
 
 import { apiRequest } from "@/lib/api/server-client";
 import { ROUTES } from "@/lib/constants";
+import { formatOpportunityCategory } from "@/lib/utils/display-labels";
 import { sanitizeExternalUrl } from "@/lib/utils/url-safety";
 
 export const instant = false;
@@ -121,7 +122,7 @@ export default async function PublicOpportunitiesCatalogPage() {
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="px-3 py-1 rounded-full text-[11px] font-semibold bg-primary/10 text-primary">
-                        {opp.categorie}
+                        {formatOpportunityCategory(opp.categorie)}
                       </span>
                       {opp.typeContrat && (
                         <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-700">

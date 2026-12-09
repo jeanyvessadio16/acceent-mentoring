@@ -255,7 +255,7 @@ export function UserProfileEditor({ initialProfile }: UserProfileEditorProps) {
       )}
 
       {/* BANNIÈRE DE COMPLÉTION DU PROFIL */}
-      <div className="bg-white rounded-3xl p-6 border border-border shadow-xs space-y-4">
+      <div className="bg-card rounded-3xl p-6 border border-border shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="relative">
@@ -331,7 +331,7 @@ export function UserProfileEditor({ initialProfile }: UserProfileEditorProps) {
 
         {/* Barre de progression */}
         <div className="space-y-1.5">
-          <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div className="w-full h-2.5 bg-muted rounded-full overflow-hidden">
             <div
               className={`h-full transition-all duration-500 rounded-full ${
                 profile.completionScore >= 80

@@ -49,7 +49,7 @@ export function AdminUserRoleForm({
             setErrorMessage(null);
             setEditingRole(e.target.value as AdminAssignableRole);
           }}
-          className="flex-1 h-9 rounded-xl border border-border bg-white px-3 text-xs text-foreground focus:outline-none focus:border-primary"
+          className="flex-1 h-9 rounded-xl border border-border bg-background px-3 text-xs text-foreground focus:outline-none focus:border-primary"
         >
           <option value="BENEFICIAIRE">Bénéficiaire</option>
           <option value="MENTOR">Mentor</option>

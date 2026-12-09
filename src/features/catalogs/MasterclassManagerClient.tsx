@@ -24,7 +24,10 @@ import {
   type MasterclassRegistrationApiItem,
   type MasterclassStatusValue,
 } from "@/lib/actions/catalogs";
-import { CreateMasterclassForm } from "@/components/forms/CreateMasterclassForm";
+import {
+  CreateMasterclassForm,
+} from "@/components/forms/CreateMasterclassForm";
+import { formatMasterclassStatus } from "@/lib/utils/display-labels";
 import { MasterclassLinksForm } from "@/components/forms/MasterclassLinksForm";
 import { MasterclassResourceForm } from "@/components/forms/MasterclassResourceForm";
 import { MasterclassVisualForm } from "@/components/forms/MasterclassVisualForm";
@@ -353,10 +356,10 @@ export function MasterclassManagerClient({
                       }
                       className="h-8 rounded-full border border-input bg-white px-3 text-xs font-semibold"
                     >
-                      <option value="UPCOMING">UPCOMING</option>
-                      <option value="LIVE">LIVE</option>
-                      <option value="COMPLETED">COMPLETED</option>
-                      <option value="CANCELLED">CANCELLED</option>
+                      <option value="UPCOMING">{formatMasterclassStatus("UPCOMING")}</option>
+                      <option value="LIVE">{formatMasterclassStatus("LIVE")}</option>
+                      <option value="COMPLETED">{formatMasterclassStatus("COMPLETED")}</option>
+                      <option value="CANCELLED">{formatMasterclassStatus("CANCELLED")}</option>
                     </select>
                     <button
                       type="button"

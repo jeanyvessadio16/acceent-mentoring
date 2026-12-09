@@ -91,7 +91,7 @@ export function MasterclassResourceForm({
           onChange={(e) =>
             setResType(e.target.value as "DOCUMENT" | "LINK" | "VIDEO")
           }
-          className="h-9 rounded-xl border border-input bg-white px-2 text-xs"
+          className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
         >
           <option value="DOCUMENT">Document</option>
           <option value="LINK">Lien</option>

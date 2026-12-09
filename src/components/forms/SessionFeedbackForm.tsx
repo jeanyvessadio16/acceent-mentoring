@@ -75,7 +75,7 @@ export function SessionFeedbackForm({
             aria-label="Note de la session"
             value={rating}
             onChange={(e) => setRating(Number(e.target.value))}
-            className="h-9 rounded-xl border border-input bg-white px-3 text-xs"
+            className="h-9 rounded-xl border border-input bg-background px-3 text-xs"
           >
             <option value={5}>5 / 5</option>
             <option value={4}>4 / 5</option>

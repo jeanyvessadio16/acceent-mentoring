@@ -12,6 +12,20 @@ export function getFirstZodError(
 }
 
 /**
+ * Extrait les premiers messages d'erreur par nom de champ racine
+ */
+export function getZodFieldErrors(error: z.ZodError): Record<string, string> {
+  const fieldErrors: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = issue.path[0];
+    if (typeof key === "string" && !fieldErrors[key]) {
+      fieldErrors[key] = issue.message;
+    }
+  }
+  return fieldErrors;
+}
+
+/**
  * Champ URL obligatoire sécurisé (http:// ou https:// uniquement)
  */
 export function safeHttpUrlField(label = "Le lien") {
